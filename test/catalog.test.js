@@ -21,6 +21,9 @@ test('plain descriptions reach the right starting noise without AI', () => {
     'clicking when I turn left': 'cvClick', 'high-pitched whine when I brake': 'brakeSqueal', 'grinding when braking': 'brakeGrind',
     'banging in the wall when the washer stops': 'pipeBang', 'humming that gets louder on the highway': 'wheelHum',
     'my fridge buzzes at night': 'fridgeBuzz', 'clunk over speed bumps': 'suspensionClunk', 'something rattles under the car': 'looseRattle',
+    'khat khat jab gaadi modta hoon': 'cvClick', 'ब्रेक लगाने पर चीं चीं': 'brakeSqueal', 'deewar mein thak thak jab paani band karo': 'pipeBang',
+    'thumping when the washing machine spins': 'drumThump', 'squealing when I start the engine': 'beltSqueal', 'tap drips all night': 'dripTap',
+    'ticking under the hood': 'engineTick', 'the fan scrapes': 'fanScrape', 'engine knocks when I accelerate': 'engineKnock',
   };
   for (const [t, want] of Object.entries(cases)) assert.equal(byKeywords(t)?.noise, want, t);
   assert.equal(byKeywords('qwerty'), null);
@@ -47,6 +50,7 @@ test('a good model reply is used, a broken one falls back to keywords and says s
 
 test('safety warnings come from fixed rules', () => {
   assert.equal(warnings('I smell gas near the stove, hissing', 'airHiss').length, 1);
+  assert.equal(warnings('गैस की बदबू और सीं की आवाज़', 'airHiss').length, 1);
   assert.ok(warnings('grinding when I brake', 'brakeGrind')[0].includes('Do not drive'));
   assert.ok(warnings('', 'engineKnock')[0].includes('Stop the engine'));
   assert.deepEqual(warnings('clicking when turning', 'cvClick'), []);

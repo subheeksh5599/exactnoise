@@ -57,22 +57,27 @@ export const LIKELY = {
 
 // Fixed rules, checked on the person's own words. The AI cannot add or remove one.
 const RULES = [
-  [/gas (smell|leak|pipe|line)|smell(s|ing)? (of )?gas|rotten egg/i, 'If you smell gas, do not touch switches. Leave the building and call your gas emergency line from outside.'],
-  [/burning|smoke|spark|arcing|scorch/i, 'Burning smells, smoke or sparks: switch it off at the mains or stop the car, and get it checked before using it again.'],
+  [/gas (smell|leak|pipe|line)|smell(s|ing)? (of |like )?gas|rotten egg|gas ki (smell|badboo)|गैस/i, 'If you smell gas, do not touch switches. Leave the building and call your gas emergency line from outside.'],
+  [/burning|burnt|smoke|spark|arcing|scorch|jalne|dhua|जल|धुआ|चिंगारी/i, 'Burning smells, smoke or sparks: switch it off at the mains or stop the car, and get it checked before using it again.'],
   [/brak/i, 'Grinding brakes can mean metal on metal. Do not drive it until the brakes have been inspected.', ['brakeGrind']],
   [/./, 'A deep engine knock can mean the engine is failing. Stop the engine and check the oil before driving.', ['engineKnock']],
 ];
 export const warnings = (text, noise) => RULES.filter(([re, , only]) => (!only || only.includes(noise)) && re.test(text || ' ')).map((r) => r[1]);
 
+const CLICK = 'click|clack|tick|pop|khat|khad|tak[ -]?tak|खट|टक|खड़', TURN = 'turn|corner|steer|mod[ti]|mudt|मोड़|मुड़';
+const SQUEAL = 'squeal|squeak|screech|whine|high|chee|ch[iu]n|ची|चीं|चूं', BRAKE = 'brak|brek|ब्रेक', GRIND = 'grind|scrap|metal on metal|ghis|kharr|घिस|खर्र|रगड़';
+const BANG = 'bang|knock|thud|hammer|thump|dhak|dham|thak|धक|धम|ठक', WATER = 'wall|pipe|tap |tap$|water|flush|deewar|paani|nal |पाइप|दीवार|पानी|नल';
+const DRUM = 'washer|washing|dryer|drum|spin|वॉशिंग|मशीन';
+const both = (a, b) => new RegExp(`(${a}).*(${b})|(${b}).*(${a})`, 'i'), any = (a) => new RegExp(a, 'i');
 const WORDS = [
-  ['brakeGrind', /grind.*brak|brak.*grind|metal on metal/i], ['brakeSqueal', /(squeal|squeak|screech|whine|high).*brak|brak.*(squeal|squeak|screech|whine|high)/i],
-  ['cvClick', /(click|clack|tick|pop).*(turn|corner|steer)|(turn|corner|steer).*(click|clack|tick|pop)/i],
-  ['pipeBang', /(bang|knock|thud|hammer).*(wall|pipe|tap|water|wash)|(wall|pipe|tap|water).*(bang|knock|thud|hammer)/i],
-  ['drumThump', /(washer|washing|dryer|drum).*(thump|bang|thud|knock)|(thump|thud).*(washer|washing|dryer|drum)/i],
-  ['fanScrape', /fan|blade/i], ['fridgeBuzz', /fridge|freezer|buzz|transformer|appliance/i], ['beltSqueal', /belt|squeal|squeak|screech|chirp/i],
-  ['suspensionClunk', /bump|clunk|pothole|suspension/i], ['engineKnock', /engine.*(knock|bang)|knock/i], ['engineTick', /tick|tapping.*engine/i],
-  ['looseRattle', /rattl|loose|jingl/i], ['airHiss', /hiss|air|leak/i], ['wheelHum', /hum|drone|roar|whir|growl/i],
-  ['brakeGrind', /grind|scrap/i], ['dripTap', /drip|tap/i], ['cvClick', /click|clack/i], ['drumThump', /thump|thud/i],
+  ['brakeGrind', both(GRIND, BRAKE)], ['brakeSqueal', both(SQUEAL, BRAKE)], ['cvClick', both(CLICK, TURN)],
+  ['pipeBang', both(BANG, WATER)], ['drumThump', both(BANG, DRUM)], ['beltSqueal', both(SQUEAL, 'belt|engine|start|bonnet|hood|इंजन')],
+  ['engineKnock', both(BANG, 'engine|accelerat|इंजन')], ['engineTick', both(CLICK, 'engine|idl|bonnet|hood|इंजन')],
+  ['fanScrape', any('fan|blade|pankha|पंखा')], ['fridgeBuzz', any('fridge|freezer|buzz|transformer|appliance|फ्रिज|भन')],
+  ['suspensionClunk', any('bump|clunk|pothole|suspension|speed ?breaker|gadd[ae]|गड्ढ')], ['looseRattle', any('rattl|loose|jingl|jhan|khan[ -]?khan|झन|खनखन')],
+  ['airHiss', any('hiss|air leak|leaking air|sss|फुस|सीं')], ['wheelHum', any('hum|drone|roar|whir|growl|goonj|ghoo|गूंज|घूं')],
+  ['dripTap', any('drip|tip[ -]?tip|टप')], ['brakeGrind', any(GRIND)], ['beltSqueal', any('belt|squeal|squeak|screech|chirp|chee|चीं')],
+  ['drumThump', any('thump|thud|dhak|धक|धम')], ['engineKnock', any('knock')], ['cvClick', any(CLICK)], ['pipeBang', any(BANG)],
 ];
 // Used when no AI key is set or the model fails. Returns null if nothing matches.
 export function byKeywords(text) {
