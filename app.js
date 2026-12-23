@@ -1,8 +1,9 @@
 import { render, toWav, speedRatio, RANGES, SAMPLE_RATE } from './src/engine.js';
-import { createMatch, nextQuestion, answer, best, toUnit, fromUnit, AUDIBLE } from './src/match.js';
+import { createMatch, nextQuestion, answer, best, lock, toUnit, fromUnit, AUDIBLE } from './src/match.js';
 import { NOISES, CAUSES, byKeywords, applyAdjust, warnings } from './src/catalog.js';
 import { encode, decode } from './src/share.js';
 import { picture } from './src/picture.js';
+import { rhythm } from './src/tap.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -80,9 +81,29 @@ function begin(s, text) {
   Object.assign(st, { noise: s.noise, params: applyAdjust(NOISES[s.noise], s.adjust), text, causes: s.causes, question: s.question, answer: '', picks: 0 });
   st.speed = st.params.refSpeed;
   st.match = createMatch(st.params);
-  $('note').textContent = { 'no-ai': 'Matched from keywords. The AI step is off on this site.', 'ai-failed': 'The AI did not answer, so this was matched from keywords.' }[s.note] || '';
+  $('note').textContent = { 'no-ai': 'Starting point matched from your keywords.', 'ai-failed': 'The AI did not answer, so this was matched from keywords.' }[s.note] || '';
   $('compare').hidden = false; $('tune').hidden = true;
+  taps = []; $('tapSay').textContent = 'Remember how fast it went? Tap at least 4 times.';
+  $('tapBox').hidden = st.params.family !== 'impact';
   show('work'); speedUI(); ask(true);
+}
+let taps = [], tapEnd;
+function tap() {
+  const now = performance.now();
+  if (taps.length && now - taps.at(-1) > 4000) taps = [];
+  if (!taps.length) stop(); // so you tap your memory, not our guess
+  taps.push(now); taps = taps.slice(-16);
+  const r = rhythm(taps);
+  $('tapSay').textContent = r ? `${r.perSecond.toFixed(1)} per second. Stop tapping to hear it.` : `${taps.length} of 4 taps`;
+  clearTimeout(tapEnd);
+  if (r) tapEnd = setTimeout(() => {
+    // what was tapped is the rhythm at the speed shown now
+    lock(st.match, 'rate', r.perSecond / speedRatio(st.params, st.speed));
+    lock(st.match, 'uneven', r.uneven);
+    st.params = best(st.match); taps = [];
+    $('tapSay').textContent = `Using your rhythm: ${r.perSecond.toFixed(1)} per second. Tap again to change it.`;
+    if ($('tune').hidden) ask(true); else tune();
+  }, Math.max(900, 1800 / r.perSecond));
 }
 function ask(autoplay) {
   if (st.match.round >= ROUNDS) return tune();
@@ -106,7 +127,7 @@ function tune() {
     const [name, lo, hi] = NAMES[k];
     const input = el('input', { type: 'range', min: 0, max: 1000, value: toUnit(k, st.params[k]) * 1000 });
     input.setAttribute('aria-label', `${name}: ${lo} to ${hi}`);
-    input.oninput = () => { st.params = { ...st.params, [k]: fromUnit(k, input.value / 1000) }; clearTimeout(t); t = setTimeout(() => play(st.params, 'final'), 50); };
+    input.oninput = () => { st.params = { ...st.params, [k]: fromUnit(k, input.value / 1000) }; lock(st.match, k, st.params[k]); clearTimeout(t); t = setTimeout(() => play(st.params, 'final'), 50); };
     return el('label', {}, el('span', { textContent: name }), el('span', { className: 'note', textContent: `${lo} / ${hi}` }), input);
   }));
   $('replay').dataset.play = 'final';
@@ -182,6 +203,8 @@ $('form').onsubmit = async (e) => {
 $('presets').append(...[
   ['Clicking when I turn', 'cvClick'], ['High squeal when I brake', 'brakeSqueal'], ['Banging in the wall when water stops', 'pipeBang'],
 ].map(([t]) => el('button', { type: 'button', textContent: t, onclick: () => begin(byKeywords(t), t) })));
+$('tap').onpointerdown = (e) => { e.preventDefault(); audio(); tap(); };
+$('tap').onkeydown = (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); audio(); tap(); } };
 $('same').onclick = () => choose(null);
 $('done').onclick = () => { st.params = best(st.match); tune(); };
 $('replay').onclick = () => toggle(st.params, 'final');

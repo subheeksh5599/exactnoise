@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ExactNoise: rebuild the noise you couldn't record</title>
 <meta name="description" content="Rebuild a car or home noise from memory, then play it to your mechanic or landlord.">
+<meta property="og:title" content="ExactNoise">
+<meta property="og:description" content="Rebuild the car or home noise you couldn't record, then play it to whoever has to fix it.">
+<meta property="og:image" content="https://exactnoise.vercel.app/docs/compare.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:,">
 <link rel="preload" href="/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
@@ -45,6 +49,11 @@
       <p id="note" class="note"></p>
       <div id="opts"></div>
       <div class="row"><button id="same" class="quiet">Can't tell</button><button id="done" class="quiet">Close enough, fine-tune it</button><span id="count"></span></div>
+    </div>
+
+    <div id="tapBox" hidden>
+      <button id="tap" type="button">Tap here in time with the noise</button>
+      <p id="tapSay" role="status">Remember how fast it went? Tap at least 4 times.</p>
     </div>
 
     <div id="tune" hidden>
