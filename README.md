@@ -5,7 +5,7 @@
 ### Rebuild the car or home noise you couldn't record, then play it to whoever has to fix it.
 
 [![Live](https://img.shields.io/badge/live-exactnoise.vercel.app-c2331f)](https://exactnoise.vercel.app)
-![Tests](https://img.shields.io/badge/tests-18%20passing-2f7d4f)
+![Tests](https://img.shields.io/badge/tests-20%20passing-2f7d4f)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-13201d)
 
 **[Try it](https://exactnoise.vercel.app)** · **[How it works](#how-it-works)** · **[What is proven](#what-is-proven)** · **[Run it](#run-it-locally)**
@@ -22,7 +22,7 @@ ExactNoise turns your description into a sound. You pick the closest of three ve
 
 1. Open [the site](https://exactnoise.vercel.app) with your sound on.
 2. Press **Clicking when I turn**.
-3. Drag **Car speed**. The clicks speed up with the wheels.
+3. Drag **Car speed**. The clicks speed up with the wheels, and the picture shows it even on mute.
 
 ## Contents
 
@@ -57,6 +57,7 @@ flowchart LR
 
 - **Sound engine** (`src/engine.js`): every sound is calculated, with no recordings. Hits are groups of fading tones plus a burst of noise. Squeals, grinds, hums and hisses have their own models. The page, the download and the tests use the same samples.
 - **Matching** (`src/match.js`): keeps 500 candidate sounds, asks about the one quality that would teach it most, and reweights after each pick.
+- **Picture** (`src/picture.js`): drawn from the exact samples being played. Each click is a stripe.
 - **Card** (`src/share.js`): the settings are packed into the part of the link after `#`, which browsers do not send to the server.
 
 ## What the AI may and may not do
@@ -79,9 +80,9 @@ If the AI fails or returns something invalid, the site falls back to keywords an
 | After 8 questions | Error left (median) | Closer than the start |
 |---|---|---|
 | No wrong picks | 55% | 99% |
-| 15% wrong picks | 67% | 86% |
-| 30% wrong picks | 82% | 70% |
-| Random clicking | 141% (worse than the start) | 16% |
+| 15% wrong picks | 68% | 86% |
+| 30% wrong picks | 83% | 68% |
+| Random clicking | 134% (worse than the start) | 20% |
 
 Picks alone do not land on the exact sound. That is why the sliders exist. The site asks 7 questions.
 
