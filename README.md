@@ -5,7 +5,7 @@
 ### Rebuild the car or home noise you couldn't record, then play it to whoever has to fix it.
 
 [![Live](https://img.shields.io/badge/live-exactnoise.vercel.app-c2331f)](https://exactnoise.vercel.app)
-![Tests](https://img.shields.io/badge/tests-20%20passing-2f7d4f)
+![Tests](https://img.shields.io/badge/tests-25%20passing-2f7d4f)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-13201d)
 
 **[Try it](https://exactnoise.vercel.app)** · **[How it works](#how-it-works)** · **[What is proven](#what-is-proven)** · **[Run it](#run-it-locally)**
@@ -38,9 +38,10 @@ ExactNoise turns your description into a sound. You pick the closest of three ve
 | Part | State |
 |---|---|
 | Sound engine: 15 noises from 5 sound types | Live |
-| A/B/C matching and sliders | Live |
+| A/B/C matching, tap-the-rhythm and sliders | Live |
+| Keyword start in English, Hindi and Hinglish | Live |
 | Mechanic card, `.wav` download, share link | Live |
-| AI start step | Built and tested against stand-in replies. Not yet run with a real model, so the live site matches keywords and says so |
+| AI start step | Built and tested against stand-in replies. Not yet proven with a real model, so the live site matches keywords and says so |
 | Testing with real listeners | Not done |
 
 ## How it works
@@ -58,6 +59,7 @@ flowchart LR
 - **Sound engine** (`src/engine.js`): every sound is calculated, with no recordings. Hits are groups of fading tones plus a burst of noise. Squeals, grinds, hums and hisses have their own models. The page, the download and the tests use the same samples.
 - **Matching** (`src/match.js`): keeps 500 candidate sounds, asks about the one quality that would teach it most, and reweights after each pick.
 - **Picture** (`src/picture.js`): drawn from the exact samples being played. Each click is a stripe.
+- **Tap** (`src/tap.js`): for clicks and bangs, tap along to the noise you remember. The app uses your timing and stops asking about rhythm.
 - **Card** (`src/share.js`): the settings are packed into the part of the link after `#`, which browsers do not send to the server.
 
 ## What the AI may and may not do
@@ -84,7 +86,7 @@ If the AI fails or returns something invalid, the site falls back to keywords an
 | 30% wrong picks | 83% | 68% |
 | Random clicking | 134% (worse than the start) | 20% |
 
-Picks alone do not land on the exact sound. That is why the sliders exist. The site asks 7 questions.
+Picks alone do not land on the exact sound. That is why tapping and the sliders exist. The site asks 7 questions.
 
 **Realism.** The brake squeal and pipe bang were compared with public recordings on tone and brightness (`scripts/compare.mjs`). No real recording of a worn CV joint was available, so that click follows published timing only.
 
@@ -94,6 +96,7 @@ Picks alone do not land on the exact sound. That is why the sliders exist. The s
 - The same noise can have several causes. The card lists things to check, never percentages.
 - Phone speakers play little deep bass, so thuds sound lighter there.
 - Not tested with real listeners or mechanics.
+- Checked in Chrome and in Safari's engine at iPhone size, not on a physical phone.
 
 ## Run it locally
 
@@ -104,6 +107,6 @@ npm run dev     # http://127.0.0.1:4173
 npm test
 ```
 
-The AI step is optional. Copy `.env.example` to `.env` and fill in an OpenAI-compatible endpoint: `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`.
+The AI step is optional. Copy `.env.example` to `.env` and fill in an OpenAI-compatible endpoint: `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`. Check it with `node --env-file=.env scripts/check-ai.mjs`.
 
 The typeface is [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), under the licence in `fonts/LICENSE`.
