@@ -49,6 +49,15 @@ export function createMatch(start, { seed = 1 } = {}) {
   return { base, w, cloud, rand, round: 0 };
 }
 
+// Fix one quality to a measured value and stop asking about it.
+export function lock(m, knob, value) {
+  const k = KNOBS.indexOf(knob), u = toUnit(knob, value);
+  m.base = { ...m.base, [knob]: fromUnit(knob, u) };
+  m.w[k] = 0;
+  for (const c of m.cloud) c.v[k] = u;
+  return m;
+}
+
 const mean = (m) => KNOBS.map((_, k) => m.cloud.reduce((s, c) => s + c.p * c.v[k], 0));
 
 function toParams(m, v) {
