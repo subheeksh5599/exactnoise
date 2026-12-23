@@ -230,7 +230,7 @@ $('form').onsubmit = async (e) => {
   } catch { s = { ...byKeywords(text), note: 'ai-failed' }; }
   $('go').disabled = false; $('go').textContent = 'Make the noise';
   if (!s) return;
-  if (!s.noise) { $('err').textContent = 'I couldn\'t match that to a noise. Try a sound word like click, squeal, hum or bang.'; return; }
+  if (!s.noise) { $('err').textContent = s.note === 'ai-failed' ? 'The AI is busy right now. Try again, or use a sound word like click, squeal, hum or bang.' : 'I couldn\'t match that to a noise. Try a sound word like click, squeal, hum or bang.'; return; }
   begin(s, text);
 };
 $('text').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('form').requestSubmit(); } };
