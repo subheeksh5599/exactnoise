@@ -1,5 +1,5 @@
 import { render, toWav, speedRatio, SAMPLE_RATE } from './src/engine.js';
-import { createMatch, nextQuestion, answer, best, lock, toUnit, fromUnit, AUDIBLE } from './src/match.js';
+import { createMatch, nextQuestion, answer, best, lock, nudge, toUnit, fromUnit, AUDIBLE } from './src/match.js';
 import { NOISES, CAUSES, byKeywords, applyAdjust, warnings } from './src/catalog.js';
 import { encode, decode } from './src/share.js';
 import { picture } from './src/picture.js';
@@ -8,17 +8,16 @@ import { rhythm } from './src/tap.js';
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const ROUNDS = 7, COLS = 700, ROWS = 180, SECONDS = 4;
-const st = { noise: 'cvClick', params: NOISES.cvClick, speed: 20, text: '', causes: [], question: null, answer: '', picks: 0, match: null, q: null };
+const st = { noise: 'cvClick', params: NOISES.cvClick, speed: 20, text: '', causes: [], question: null, answer: '', picks: 0, hazards: [], source: '', nudged: {}, match: null, q: null };
 
 // ---------- sound ----------
-let ctx, gain, an, node = null, playing = null, env = [];
+let ctx, gain, node = null, playing = null, env = [];
 let ready = { params: st.params, id: 'demo' }; // what the Play key plays
 
 function audio() {
   if (!ctx) {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
-    gain = ctx.createGain(); an = ctx.createAnalyser(); an.fftSize = 2048;
-    gain.gain.value = 0; gain.connect(an); an.connect(ctx.destination);
+    gain = ctx.createGain(); gain.gain.value = 0; gain.connect(ctx.destination);
     volume(); requestAnimationFrame(tick);
   }
   if (ctx.state !== 'running') ctx.resume();
@@ -101,13 +100,38 @@ function speedUI() {
   $('speedOut').textContent = off ? 'Not used' : c === 'engine' ? `${Math.round(speedRatio(st.params, st.speed) * 100)}%` : `${st.speed} km/h`;
 }
 function begin(s, text) {
-  Object.assign(st, { noise: s.noise, params: applyAdjust(NOISES[s.noise], s.adjust), text, causes: s.causes, question: s.question, answer: '', picks: 0 });
+  Object.assign(st, { noise: s.noise, params: applyAdjust(NOISES[s.noise], s.adjust), text, causes: s.causes, question: s.question, answer: '', picks: 0, hazards: s.hazards || [], source: s.source, nudged: {} });
   st.speed = st.params.refSpeed; st.match = createMatch(st.params);
   $('readout').textContent = text;
   $('note').textContent = { 'no-ai': 'Starting point matched from your keywords.', 'ai-failed': 'The AI did not answer, so this was matched from keywords.' }[s.note] || '';
   taps = []; $('tapSay').textContent = 'Remember how fast it went? Tap it at least 4 times.';
   $('tapBox').hidden = st.params.family !== 'impact';
-  step('compare'); speedUI(); ask();
+  context(); speedUI();
+  alertFor(text, s.noise, st.hazards, () => { step('compare'); ask(); });
+}
+// Safety comes before listening. Gas, smoke and sparks stop everything until confirmed.
+function alertFor(text, noise, hazards, go) {
+  const found = warnings(text, noise, hazards), urgent = found.some((w) => w.urgent);
+  $('alert').replaceChildren(...found.map((w) => el('p', { textContent: w.say })));
+  $('alert').hidden = !found.length;
+  if (!urgent) return go?.();
+  stop(); step('none');
+  $('alert').append(el('button', { type: 'button', textContent: go ? "I'm safe, carry on" : "I'm safe, go back", onclick: (e) => { e.target.remove(); if (go) go(); else home(); } }));
+  $('alert').scrollIntoView({ block: 'center' });
+}
+function context() {
+  $('ctx').replaceChildren();
+  if (!st.question) return;
+  const first = st.causes;
+  const row = el('div', { className: 'row' }, ...st.question.options.map((o) => el('button', { type: 'button', textContent: o.label, onclick: (e) => {
+    const move = {}; // undo the last answer, apply this one
+    for (const k of Object.keys(NAMES)) move[k] = (o.adjust[k] || 0) - (st.nudged[k] || 0);
+    nudge(st.match, move); st.nudged = o.adjust; st.params = best(st.match);
+    st.answer = `${st.question.text} ${o.label}`; st.causes = o.causes.length ? o.causes : first;
+    for (const b of row.children) b.setAttribute('aria-pressed', b === e.target);
+    ask();
+  } })));
+  $('ctx').append(el('fieldset', {}, el('legend', { textContent: st.question.text }), row));
 }
 function ask() {
   if (st.match.round >= ROUNDS) return tune();
@@ -156,15 +180,6 @@ function tune() {
     input.addEventListener('input', () => { st.params = { ...st.params, [k]: fromUnit(k, input.value / 1000) }; clearTimeout(t); t = setTimeout(() => play(st.params, 'final'), 50); });
     return el('div', { className: 'ctl' }, el('span', { className: 'cap', textContent: name }), box, el('span', { className: 'ends', textContent: ends }));
   }));
-  $('ctx').replaceChildren();
-  if (st.question) {
-    const first = st.causes;
-    const row = el('div', { className: 'row' }, ...st.question.options.map((o) => el('button', { type: 'button', textContent: o.label, onclick: (e) => {
-      st.answer = `${st.question.text} ${o.label}`; st.causes = o.causes.length ? o.causes : first;
-      for (const b of row.children) b.setAttribute('aria-pressed', b === e.target);
-    } })));
-    $('ctx').append(el('fieldset', {}, el('legend', { textContent: st.question.text }), row));
-  }
   play(st.params, 'final');
 }
 
@@ -178,8 +193,16 @@ function facts(c) {
   if (c.answer) out.push(['When', c.answer]);
   return out;
 }
+function madeBy(c) {
+  const start = `Started from "${NOISES[c.noise].label}"`;
+  return [
+    c.source === 'ai' ? ['Gemini', `${start}, picked causes from a fixed list${c.answer ? ' and asked the question above' : ''}.`] : ['Keywords', `${start}. No AI was used.`],
+    ['Person', c.picks ? `Compared by ear ${c.picks} ${c.picks === 1 ? 'time' : 'times'}.` : 'Accepted or adjusted the starting sound.'],
+    ['Code', 'Generated every sound, narrowed the search and held the safety warnings.'],
+  ];
+}
 function ticket(c, shared) {
-  stop(); Object.assign(st, c);
+  stop(); $('alert').hidden = true; Object.assign(st, c);
   const link = `${location.origin}/#s=${encode(c)}`;
   const pb = el('button', { className: 'main', type: 'button', onclick: () => toggle(st.params, 'card') }, el('small', { textContent: 'Play', style: 'font-size:inherit' }));
   pb.dataset.play = 'card';
@@ -191,7 +214,7 @@ function ticket(c, shared) {
     el('a', { href: url, download: 'exactnoise-rebuilt-from-memory.wav' }).click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
   } });
   $('card').replaceChildren(
-    ...warnings(`${c.text} ${c.answer}`, c.noise).map((w) => el('p', { className: 'warn', textContent: w })),
+    ...warnings(`${c.text} ${c.answer}`, c.noise, c.hazards).map((w) => el('p', { className: 'warn', textContent: w.say })),
     el('h2', { textContent: c.text || NOISES[c.noise].label }),
     el('p', { className: 'made', textContent: 'Rebuilt from memory by the person who heard it. This is not a recording.' }),
     el('div', { className: 'row' }, pb, copy, wav),
@@ -200,6 +223,7 @@ function ticket(c, shared) {
     el('h3', { textContent: 'Possible causes to check' }),
     el('ul', {}, ...c.causes.map((id) => el('li', {}, el('strong', { textContent: CAUSES[id][0] }), el('span', { textContent: CAUSES[id][1] })))),
     el('p', { className: 'soft', style: 'margin:14px 0 6px', textContent: 'Starting points from a fixed list, not a diagnosis.' }),
+    ...(c.source ? [el('h3', { textContent: 'Who did what' }), el('dl', { className: 'by' }, ...madeBy(c).flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })]))] : []),
     el('button', { className: 'flat', type: 'button', textContent: shared ? 'Rebuild a noise of your own' : 'Start another noise', onclick: home }),
   );
   $('readout').textContent = c.text || NOISES[c.noise].label;
@@ -209,37 +233,40 @@ function ticket(c, shared) {
   $('screen').scrollIntoView({ block: 'nearest' });
 }
 function home() {
-  stop(); Object.assign(st, { noise: 'cvClick', params: NOISES.cvClick, speed: 20 });
+  stop(); $('alert').hidden = true; Object.assign(st, { noise: 'cvClick', params: NOISES.cvClick, speed: 20 });
   if (location.hash.startsWith('#s=')) history.replaceState(null, '', '/');
   $('readout').textContent = 'Example: a worn joint clicking in a turn'; $('text').value = ''; $('err').textContent = '';
   step('ask'); speedUI(); load(st.params, 'demo');
 }
 
 // ---------- wiring ----------
-$('form').onsubmit = async (e) => {
-  e.preventDefault();
-  const text = $('text').value.trim();
+let busy = false;
+async function submit(text) {
+  if (busy) return;
   if (!text) { $('err').textContent = 'Describe the noise first.'; return $('text').focus(); }
   audio(); // unlock sound inside the tap, before waiting on the network
-  $('err').textContent = ''; $('go').disabled = true; $('go').textContent = 'Working it out';
+  busy = true; $('err').textContent = ''; $('go').textContent = 'Working it out';
+  for (const b of $('ask').querySelectorAll('button')) b.disabled = true;
   let s;
   try {
     const r = await fetch('/api/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) });
     s = await r.json();
     if (r.status === 400 || r.status === 429) { $('err').textContent = s.error; s = null; } else if (!r.ok) throw new Error(r.status);
   } catch { s = { ...byKeywords(text), note: 'ai-failed' }; }
-  $('go').disabled = false; $('go').textContent = 'Make the noise';
-  if (!s) return;
-  if (!s.noise) { $('err').textContent = s.note === 'ai-failed' ? 'The AI is busy right now. Try again, or use a sound word like click, squeal, hum or bang.' : 'I couldn\'t match that to a noise. Try a sound word like click, squeal, hum or bang.'; return; }
-  begin(s, text);
-};
+  busy = false; $('go').textContent = 'Make the noise';
+  for (const b of $('ask').querySelectorAll('button')) b.disabled = false;
+  if (s?.noise) return begin(s, text);
+  if (s) $('err').textContent = s.note === 'ai-failed' ? 'The AI is busy right now. Try again, or use a sound word like click, squeal, hum or bang.' : 'I couldn\'t match that to a noise. Try a sound word like click, squeal, hum or bang.';
+  alertFor(text, null, s?.hazards); // a gas smell matters even when no noise was matched
+}
+$('form').onsubmit = (e) => { e.preventDefault(); submit($('text').value.trim()); };
 $('text').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('form').requestSubmit(); } };
-$('presets').append(...['Clicking when I turn', 'High squeal when I brake', 'Banging in the wall when water stops'].map((t) => el('button', { type: 'button', textContent: t, onclick: () => begin(byKeywords(t), t) })));
+$('presets').append(...['Clicking when I turn', 'High squeal when I brake', 'Banging in the wall when water stops'].map((t) => el('button', { type: 'button', textContent: t, onclick: () => { $('text').value = t; submit(t); } })));
 $('tap').onpointerdown = (e) => { e.preventDefault(); audio(); tap(); };
 $('tap').onkeydown = (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); audio(); tap(); } };
 $('same').onclick = () => choose(null);
 $('done').onclick = () => { st.params = best(st.match); tune(); };
-$('save').onclick = () => ticket({ noise: st.noise, params: st.params, speed: st.speed, text: st.text, causes: st.causes, answer: st.answer, picks: st.picks });
+$('save').onclick = () => ticket({ noise: st.noise, params: st.params, speed: st.speed, text: st.text, causes: st.causes, answer: st.answer, picks: st.picks, hazards: st.hazards, source: st.source });
 $('power').onclick = () => (playing ? stop() : play(ready.params, ready.id));
 dial($('vol')); dial($('speed'));
 $('vol').addEventListener('input', volume);
@@ -269,4 +296,3 @@ function open() {
 addEventListener('hashchange', open);
 volume(); home0();
 function home0() { const h = location.hash; $('readout').textContent = 'Example: a worn joint clicking in a turn'; speedUI(); load(st.params, 'demo'); if (h) open(); }
-window.__peek = () => { const d = new Float32Array(2048); an?.getFloatTimeDomainData(d); return { state: ctx?.state, playing: playing?.id ?? null, peak: Math.max(...d.map(Math.abs)) }; };

@@ -48,9 +48,12 @@
         <div class="keys"><span class="cap">Or try one</span><div id="presets"></div></div>
       </section>
 
+      <div id="alert" role="alert" hidden></div>
+
       <section id="compare" hidden>
         <div class="bar"><h2>Which is closest to what you heard?</h2><span id="count"></span></div>
         <p id="note" class="soft"></p>
+        <div id="ctx"></div>
         <div id="opts"></div>
         <div class="row"><button id="same" class="flat">Can't tell</button><button id="done" class="flat">Close enough, fine-tune it</button></div>
         <div id="tapBox" hidden>
@@ -62,7 +65,6 @@
       <section id="tune" hidden>
         <div class="bar"><h2>Turn the dials until it's right</h2><button id="save" class="main">That's the noise</button></div>
         <div id="dials"></div>
-        <div id="ctx"></div>
       </section>
     </div>
   </div>
@@ -80,7 +82,7 @@
     <h2>The AI listens to your words. The code makes the sound.</h2>
     <div class="two">
       <div><h3>AI</h3><p>Reads your description, picks a starting noise from a fixed list, and suggests one question about when it happens.</p></div>
-      <div><h3>Code</h3><p>Generates every sound, narrows it down from your picks and taps, and decides every safety warning. The AI can't change those.</p></div>
+      <div><h3>Code</h3><p>Generates every sound, narrows it down from your picks and taps, and holds the safety warnings. The AI can raise a warning but never remove one.</p></div>
     </div>
   </section>
 

@@ -69,7 +69,9 @@ textarea::placeholder { color: #5d6d67; }
 #tap { padding: 18px 28px; font-size: 19px; touch-action: manipulation; user-select: none; -webkit-user-select: none; flex: none; }
 #dials { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-top: 6px; }
 #dials .dial { --s: 98px; } #dials .ends { font-size: 15px; color: var(--soft); font-stretch: 88%; }
-#ctx fieldset { border: 0; padding: 0; margin: 22px 0 0; } #ctx legend { font-weight: 700; padding: 0; } #ctx [aria-pressed=true] { background: var(--ink); color: #fff; }
+#alert { margin: 0 0 18px; display: grid; gap: 12px; } #alert p { background: var(--red); color: #fff; border-radius: var(--r); padding: 14px 16px; font-weight: 650; } #alert button { justify-self: start; }
+#ctx:empty { display: none; } #ctx fieldset { border: 0; padding: 0; margin: 0 0 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; } #ctx legend { float: left; font-weight: 650; padding: 0; } #ctx .row { margin: 0; } #ctx button { padding: 8px 14px; }
+#card .by { display: grid; grid-template-columns: max-content 1fr; gap: 6px 22px; } #ctx [aria-pressed=true] { background: var(--ink); color: #fff; }
 #hush { font-size: 15px; margin: 12px 4px 0; color: #b5cccb; }
 
 #card { background: #fbfdfb; color: var(--ink); width: min(100% - 40px, 760px); margin: 26px auto 0; padding: 34px 38px 42px; --z: 9px;
