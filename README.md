@@ -21,8 +21,8 @@ ExactNoise turns your description into a sound. You pick the closest of three ve
 ## Try it in 20 seconds
 
 1. Open [the site](https://exactnoise.vercel.app) with your sound on.
-2. Press **Clicking when I turn**.
-3. Drag **Car speed**. The clicks speed up with the wheels, and the picture shows it even on mute.
+2. Press **Play**.
+3. Turn the **Car speed** dial. The clicks speed up with the wheels, and the picture shows it even on mute.
 
 ## Contents
 
@@ -109,4 +109,4 @@ npm test
 
 The AI step is optional. Copy `.env.example` to `.env` and fill in an OpenAI-compatible endpoint: `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`. Check it with `node --env-file=.env scripts/check-ai.mjs`.
 
-The typeface is [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), under the licence in `fonts/LICENSE`.
+The typeface is [Archivo](https://github.com/Omnibus-Type/Archivo), under the licence in `fonts/LICENSE`.
