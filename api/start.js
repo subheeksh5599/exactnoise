@@ -18,7 +18,7 @@ export async function start(text, env = process.env, fetcher = fetch) {
     const r = await fetcher(`${base.replace(/\/$/, '')}/chat/completions`, {
       method: 'POST', signal: AbortSignal.timeout(15000),
       headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model, temperature: 0.2, max_tokens: 700, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: text }] }),
+      body: JSON.stringify({ model, temperature: 0.2, max_tokens: 3000, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: text }] }),
     });
     if (!r.ok) throw new Error(`model returned ${r.status}`);
     const out = (await r.json()).choices?.[0]?.message?.content || '';
