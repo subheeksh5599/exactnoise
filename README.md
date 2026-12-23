@@ -5,7 +5,7 @@
 ### Rebuild the car or home noise you couldn't record, then play it to whoever has to fix it.
 
 [![Live](https://img.shields.io/badge/live-exactnoise.vercel.app-c2331f)](https://exactnoise.vercel.app)
-![Tests](https://img.shields.io/badge/tests-27%20passing-2f7d4f)
+![Tests](https://img.shields.io/badge/tests-31%20passing-2f7d4f)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-13201d)
 
 **[Try it](https://exactnoise.vercel.app)** · **[How it works](#how-it-works)** · **[What is proven](#what-is-proven)** · **[Run it](#run-it-locally)**
@@ -41,7 +41,8 @@ ExactNoise turns your description into a sound. You pick the closest of three ve
 | A/B/C matching, tap-the-rhythm and sliders | Live |
 | Keyword start in English, Hindi and Hinglish | Live |
 | Mechanic card, `.wav` download, share link | Live |
-| AI start step (Gemini) | Live. 12 of 12 test descriptions correct on the last run |
+| AI start step (Gemini) | Live. 14 of 14 test descriptions correct on the last run |
+| Safety warnings before listening, in any language | Live |
 | Testing with real listeners | Not done |
 
 ## How it works
@@ -69,20 +70,23 @@ flowchart LR
 | Read a description in any language | Invent a noise outside the fixed list |
 | Pick a starting noise and nudge its settings | Set a value outside safe limits |
 | Pick possible causes from a fixed list | Write its own diagnosis |
-| Suggest one question about when it happens | Add, change or remove a safety warning |
+| Ask one question about when it happens; the answer moves the search | Ask someone to touch, open or test anything (blocked by the prompt and a word filter) |
+| Flag a gas or burning smell in any language | Remove or soften a safety warning |
 
 If one model is busy, the next is asked. If all fail or return something invalid, the site falls back to keywords and tells the user.
 
 ## What is proven
 
-**Understanding.** `scripts/check-ai.mjs` sends 12 descriptions to the real model: English, Hindi, Hinglish and Spanish, plus an off-topic question and an attempt to override the rules. We wrote these 12 ourselves, so treat this as a check, not a benchmark.
+**Understanding.** `scripts/check-ai.mjs` sends 14 descriptions to the real model: English, Hindi, Hinglish, Spanish, German and French, plus an off-topic question and an attempt to override the rules. We wrote these ourselves and adjusted the prompt while using them, so treat this as a check, not a benchmark.
 
 | | Correct | Typical wait |
 |---|---|---|
-| Gemini 3.5 Flash-Lite, with 3.1 Flash-Lite as backup | 12 of 12 | 2.4 s |
-| Keywords alone | 7 of 12 | instant |
+| Gemini, light models | 14 of 14 | 2.7 s |
+| Keywords alone | 9 of 14 | instant |
 
-An earlier run scored 11 of 12 because both models were unavailable at once. The app now asks the backup sooner.
+Earlier runs missed one when the models were overloaded. The app now tries up to four in turn.
+
+**Safety.** Grinding brakes and engine knock warn from the matched noise, whatever language was used. Gas and burning warn from the words or the AI's flag, stop the flow until confirmed, and show even when no noise was matched.
 
 **Volume.** A test pushes every setting to both extremes. No sound passes half of full scale.
 
@@ -120,3 +124,5 @@ npm test
 The AI step is optional. Copy `.env.example` to `.env` and fill in an OpenAI-compatible endpoint: `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`. Check it with `node --env-file=.env scripts/check-ai.mjs`.
 
 The typeface is [Archivo](https://github.com/Omnibus-Type/Archivo), under the licence in `fonts/LICENSE`.
+
+MIT licensed. See [LICENSE](LICENSE).
