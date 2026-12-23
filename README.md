@@ -1,0 +1,108 @@
+<div align="center">
+
+# ExactNoise
+
+### Rebuild the car or home noise you couldn't record, then play it to whoever has to fix it.
+
+[![Live](https://img.shields.io/badge/live-exactnoise.vercel.app-c2331f)](https://exactnoise.vercel.app)
+![Tests](https://img.shields.io/badge/tests-18%20passing-2f7d4f)
+![Dependencies](https://img.shields.io/badge/dependencies-0-13201d)
+
+**[Try it](https://exactnoise.vercel.app)** · **[How it works](#how-it-works)** · **[What is proven](#what-is-proven)** · **[Run it](#run-it-locally)**
+
+![Three versions of a clicking noise to compare, with a live picture of the sound](docs/compare.png)
+
+</div>
+
+Your car clicks on the way to work and goes silent at the garage. You make mouth noises, and the mechanic writes "could not reproduce".
+
+ExactNoise turns your description into a sound. You pick the closest of three versions a few times, adjust it with sliders, and get a card with the playable noise, a `.wav` file and a link.
+
+## Try it in 20 seconds
+
+1. Open [the site](https://exactnoise.vercel.app) with your sound on.
+2. Press **Clicking when I turn**.
+3. Drag **Car speed**. The clicks speed up with the wheels.
+
+## Contents
+
+- [Status](#status)
+- [How it works](#how-it-works)
+- [What the AI may and may not do](#what-the-ai-may-and-may-not-do)
+- [What is proven](#what-is-proven)
+- [Limits](#limits)
+- [Run it locally](#run-it-locally)
+
+## Status
+
+| Part | State |
+|---|---|
+| Sound engine: 15 noises from 5 sound types | Live |
+| A/B/C matching and sliders | Live |
+| Mechanic card, `.wav` download, share link | Live |
+| AI start step | Built and tested against stand-in replies. Not yet run with a real model, so the live site matches keywords and says so |
+| Testing with real listeners | Not done |
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Your words] --> B[Start step: AI or keywords]
+  B --> C[Sound engine]
+  C --> D[Pick the closest of three]
+  D --> C
+  D --> E[Sliders]
+  E --> F[Card, wav file, link]
+```
+
+- **Sound engine** (`src/engine.js`): every sound is calculated, with no recordings. Hits are groups of fading tones plus a burst of noise. Squeals, grinds, hums and hisses have their own models. The page, the download and the tests use the same samples.
+- **Matching** (`src/match.js`): keeps 500 candidate sounds, asks about the one quality that would teach it most, and reweights after each pick.
+- **Card** (`src/share.js`): the settings are packed into the part of the link after `#`, which browsers do not send to the server.
+
+## What the AI may and may not do
+
+| The AI does | The AI cannot |
+|---|---|
+| Read a description in any language | Invent a noise outside the fixed list |
+| Pick a starting noise and nudge its settings | Set a value outside safe limits |
+| Pick possible causes from a fixed list | Write its own diagnosis |
+| Suggest one question about when it happens | Add, change or remove a safety warning |
+
+If the AI fails or returns something invalid, the site falls back to keywords and tells the user.
+
+## What is proven
+
+**Volume.** A test pushes every setting to both extremes. No sound passes half of full scale.
+
+**Matching.** A simulated listener looks for a hidden sound. This tests the search, not human hearing. Run it with `npm run simulate`.
+
+| After 8 questions | Error left (median) | Closer than the start |
+|---|---|---|
+| No wrong picks | 55% | 99% |
+| 15% wrong picks | 67% | 86% |
+| 30% wrong picks | 82% | 70% |
+| Random clicking | 141% (worse than the start) | 16% |
+
+Picks alone do not land on the exact sound. That is why the sliders exist. The site asks 7 questions.
+
+**Realism.** The brake squeal and pipe bang were compared with public recordings on tone and brightness (`scripts/compare.mjs`). No real recording of a worn CV joint was available, so that click follows published timing only.
+
+## Limits
+
+- It is a sound rebuilt from memory, not evidence of a fault. The card says so.
+- The same noise can have several causes. The card lists things to check, never percentages.
+- Phone speakers play little deep bass, so thuds sound lighter there.
+- Not tested with real listeners or mechanics.
+
+## Run it locally
+
+Needs Node 22 or newer. Nothing to install.
+
+```bash
+npm run dev     # http://127.0.0.1:4173
+npm test
+```
+
+The AI step is optional. Copy `.env.example` to `.env` and fill in an OpenAI-compatible endpoint: `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`.
+
+The typeface is [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), under the licence in `fonts/LICENSE`.
