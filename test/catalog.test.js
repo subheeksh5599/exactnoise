@@ -48,6 +48,24 @@ test('a good model reply is used, a broken one falls back to keywords and says s
   assert.equal((await start('clicking when turning', {})).note, 'no-ai');
 });
 
+test('a busy first model hands over to the next one', async () => {
+  const asked = [];
+  const r = await start('clicking when turning', { ...env, LLM_MODEL: 'big, small' }, async (_, o) => {
+    asked.push(JSON.parse(o.body).model);
+    return asked.length === 1 ? { ok: false, status: 503 } : reply('{"noise":"cvClick"}')();
+  });
+  assert.deepEqual(asked, ['big', 'small']); assert.equal(r.source, 'ai');
+});
+
+test('a silent first model does not hold everyone up', async () => {
+  const t = Date.now();
+  const r = await start('clicking when turning', { ...env, LLM_MODEL: 'slow,quick' }, async (_, o) => {
+    if (JSON.parse(o.body).model === 'slow') await new Promise((d) => setTimeout(d, 5000).unref());
+    return reply('{"noise":"cvClick"}')();
+  });
+  assert.equal(r.source, 'ai'); assert.ok(Date.now() - t < 3500);
+});
+
 test('safety warnings come from fixed rules', () => {
   assert.equal(warnings('I smell gas near the stove, hissing', 'airHiss').length, 1);
   assert.equal(warnings('गैस की बदबू और सीं की आवाज़', 'airHiss').length, 1);
