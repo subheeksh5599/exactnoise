@@ -58,6 +58,13 @@ export function lock(m, knob, value) {
   return m;
 }
 
+// Move the whole search by an answer to the context question. Each step is 8% of a
+// knob's range. Measured (locked) qualities stay where they are.
+export function nudge(m, adjust) {
+  KNOBS.forEach((k, i) => { const a = Number(adjust?.[k]) || 0; if (a && m.w[i]) for (const c of m.cloud) c.v[i] = clamp(c.v[i] + a * 0.08, 0, 1); });
+  return m;
+}
+
 const mean = (m) => KNOBS.map((_, k) => m.cloud.reduce((s, c) => s + c.p * c.v[k], 0));
 
 function toParams(m, v) {
