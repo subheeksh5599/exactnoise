@@ -55,14 +55,20 @@ export const LIKELY = {
   drumThump: ['drumBearing'], dripTap: ['pipeExpansion', 'waterHammer'],
 };
 
-// Fixed rules, checked on the person's own words. The AI cannot add or remove one.
-const RULES = [
-  [/gas (smell|leak|pipe|line)|smell(s|ing)? (of |like )?gas|rotten egg|gas ki (smell|badboo)|गैस/i, 'If you smell gas, do not touch switches. Leave the building and call your gas emergency line from outside.'],
-  [/burning|burnt|smoke|spark|arcing|scorch|jalne|dhua|जल|धुआ|चिंगारी/i, 'Burning smells, smoke or sparks: switch it off at the mains or stop the car, and get it checked before using it again.'],
-  [/brak/i, 'Grinding brakes can mean metal on metal. Do not drive it until the brakes have been inspected.', ['brakeGrind']],
-  [/./, 'A deep engine knock can mean the engine is failing. Stop the engine and check the oil before driving.', ['engineKnock']],
-];
-export const warnings = (text, noise) => RULES.filter(([re, , only]) => (!only || only.includes(noise)) && re.test(text || ' ')).map((r) => r[1]);
+// Fixed warnings. The matched noise raises brakes and engine. The words raise gas and
+// burning, and the AI may flag those two in any language. Nothing can lower a warning.
+const HAZARDS = {
+  gas: { urgent: true, say: 'If you smell gas, do not touch switches. Leave the building and call your gas emergency line from outside.',
+    words: /gas (smell|leak|pipe|line)|smell(s|ing)? (of |like )?gas|rotten egg|gas ki (smell|badboo|boo)|olor a gas|huele a gas|odeur de gaz|गैस/i },
+  burning: { urgent: true, say: 'Burning smells, smoke or sparks: switch it off at the mains or stop the car, and get it checked before using it again.',
+    words: /burning|burnt|smok(e|ing)|spark|arcing|scorch|jalne|jal raha|dhua|chingari|quemad|humo|chispa|fumée|brûl|जल(ने|ा|ी)|धुआ|धुएं|चिंगारी/i },
+  brakes: { noise: 'brakeGrind', say: 'Grinding brakes can mean metal on metal. Do not drive it until the brakes have been inspected.' },
+  engine: { noise: 'engineKnock', say: 'A deep engine knock can mean the engine is failing. Stop the engine and check the oil before driving.' },
+};
+export const cleanHazards = (ids) => [...new Set(Array.isArray(ids) ? ids : [])].filter((id) => Object.hasOwn(HAZARDS, id) && HAZARDS[id].urgent);
+export const warnings = (text, noise, flagged = []) => Object.entries(HAZARDS)
+  .filter(([id, h]) => h.noise === (noise ?? null) || h.words?.test(text || '') || cleanHazards(flagged).includes(id))
+  .map(([id, h]) => ({ id, urgent: !!h.urgent, say: h.say }));
 
 const CLICK = 'click|clack|tick|pop|khat|khad|tak[ -]?tak|खट|टक|खड़', TURN = 'turn|corner|steer|mod[ti]|mudt|मोड़|मुड़';
 const SQUEAL = 'squeal|squeak|screech|whine|high|chee|ch[iu]n|ची|चीं|चूं', BRAKE = 'brak|brek|ब्रेक', GRIND = 'grind|scrap|metal on metal|ghis|kharr|घिस|खर्र|रगड़';
@@ -99,16 +105,24 @@ const cleanAdjust = (a) => Object.fromEntries(Object.keys(RANGES).filter((k) => 
 const cleanCauses = (ids) => [...new Set(Array.isArray(ids) ? ids : [])].filter((id) => Object.hasOwn(CAUSES, id)).slice(0, 3);
 const cut = (s, len) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, len);
 
+// The question may only ask when the noise happens. Anything that sends a person to
+// touch, open or test something is dropped. English and Hindi words only, so the
+// prompt forbids it too.
+const HANDS = /\b(press|push|pull|touch|hold|grab|hit|shak|wiggl|open|remov|unplug|loosen|tighten)(e|es|s|ing|ed)?\b|\b(under the car|by hand|gloved?|dabao|dabane|chhune|haath|kholo|kholne|hilao)\b|दबा|छू|हाथ|खोल|हिला/i;
+const NORMAL = /brake|pedal|brek|bump|pothole|accelerator|throttle|door|tap|faucet|ब्रेक|पेडल|दरवाज|नल/i; // everyday use, not a repair test
+const handsOn = (t) => HANDS.test(t) && !NORMAL.test(t);
+
 // Turns whatever the model returned into something safe, or throws.
 export function checkReply(raw) {
   if (!raw || typeof raw !== 'object') throw new Error('reply is not an object');
-  if (raw.noise === 'none') return { noise: null, source: 'ai' };
+  const hazards = cleanHazards(raw.hazards);
+  if (raw.noise === 'none') return { noise: null, hazards, source: 'ai' };
   if (!Object.hasOwn(NOISES, raw.noise)) throw new Error(`unknown noise: ${cut(raw.noise, 40)}`);
   const causes = cleanCauses(raw.causes);
   const opts = (raw.question?.options || []).slice(0, 3).map((o) => ({ label: cut(o?.label, 40), adjust: cleanAdjust(o?.adjust), causes: cleanCauses(o?.causes) })).filter((o) => o.label);
   const text = cut(raw.question?.text, 120);
   return {
-    noise: raw.noise, adjust: cleanAdjust(raw.adjust), causes: causes.length ? causes : LIKELY[raw.noise],
-    question: text && opts.length >= 2 ? { text, options: opts } : null, source: 'ai',
+    noise: raw.noise, hazards, adjust: cleanAdjust(raw.adjust), causes: causes.length ? causes : LIKELY[raw.noise],
+    question: text && opts.length >= 2 && !opts.some((o) => handsOn(`${text} ${o.label}`)) ? { text, options: opts } : null, source: 'ai',
   };
 }

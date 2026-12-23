@@ -67,17 +67,34 @@ test('a silent first model does not hold everyone up', async () => {
 });
 
 test('safety warnings come from fixed rules', () => {
-  assert.equal(warnings('I smell gas near the stove, hissing', 'airHiss').length, 1);
-  assert.equal(warnings('गैस की बदबू और सीं की आवाज़', 'airHiss').length, 1);
-  assert.ok(warnings('grinding when I brake', 'brakeGrind')[0].includes('Do not drive'));
-  assert.ok(warnings('', 'engineKnock')[0].includes('Stop the engine'));
+  for (const t of ['I smell gas near the stove, hissing', 'गैस की बदबू और सीं की आवाज़', 'huele a gas en la cocina']) assert.equal(warnings(t, 'airHiss')[0].id, 'gas', t);
+  assert.ok(warnings('I smell gas', null)[0].urgent, 'warns even with no matched noise');
+  for (const t of ['ब्रेक लगाने पर घिसने जैसी आवाज़ आती है', 'metal on metal scraping', 'chirrido al frenar']) assert.equal(warnings(t, 'brakeGrind')[0].id, 'brakes', t);
+  assert.equal(byKeywords('metal on metal scraping').noise, 'brakeGrind');
+  assert.ok(warnings('grinding when I brake', 'brakeGrind')[0].say.includes('Do not drive'));
+  assert.ok(warnings('', 'engineKnock')[0].say.includes('Stop the engine'));
   assert.deepEqual(warnings('clicking when turning', 'cvClick'), []);
 });
 
+test('a question that sends someone to touch the car is dropped', () => {
+  const q = (text, label = 'No') => checkReply({ noise: 'looseRattle', question: { text, options: [{ label: 'Yes' }, { label }] } }).question;
+  assert.equal(q('Does it stop if you press on the exhaust with a gloved hand?'), null);
+  assert.equal(q('कब आती है?', 'हाथ से दबाने पर'), null);
+  assert.equal(q('Does it change?', 'When pressing on the exhaust'), null);
+  for (const t of ['Does it happen when the engine is cold?', 'Does the clicking get faster as you drive faster?', 'Does it squeal when you press the brake lightly?', 'क्या ब्रेक दबाने पर हर बार आती है?', 'Does it happen when you hit a bump?']) assert.ok(q(t), t);
+});
+
+test('the AI can raise a hazard but not hide or invent one', () => {
+  assert.deepEqual(checkReply({ noise: 'none', hazards: ['gas', 'ghost', 'brakes', 'toString'] }).hazards, ['gas']);
+  assert.equal(warnings('Gasgeruch in der Kueche', null, ['gas'])[0].id, 'gas');
+  assert.equal(warnings('sparks from the socket', 'fridgeBuzz', [])[0].id, 'burning');
+  assert.equal(warnings('noise', 'brakeGrind', [])[0].id, 'brakes');
+});
+
 test('a share link brings back the same samples, and a tampered one is refused or cleaned', () => {
-  const card = { noise: 'cvClick', params: NOISES.cvClick, speed: 30, text: 'clicks, caf\u00e9 \u0916\u091f', causes: ['cvJoint'], answer: 'Left', picks: 6 };
+  const card = { noise: 'cvClick', params: NOISES.cvClick, speed: 30, text: 'clicks, caf\u00e9 \u0916\u091f', causes: ['cvJoint'], answer: 'Left', picks: 6, hazards: ['burning'], source: 'ai' };
   const back = decode(encode(card));
-  assert.equal(back.text, card.text);
+  assert.equal(back.text, card.text); assert.deepEqual(back.hazards, ['burning']); assert.equal(back.source, 'ai');
   assert.deepEqual(render(back.params, { speed: 30 }), render(card.params, { speed: 30 }));
   assert.throws(() => decode('garbage'));
   const evil = Buffer.from(JSON.stringify([1, 'cvClick', [1e9, 1e9, 1e9, 9, 9, 9], 9999, 'x', ['ghost'], '', 1e9])).toString('base64url');
