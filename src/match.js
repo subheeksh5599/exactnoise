@@ -14,6 +14,10 @@ export const AUDIBLE = {
   hiss: { pitch: 1, bright: 0.6, rough: 0.7, uneven: 0.4 },
 };
 
+// How wrong the starting guess may be, per knob (share of its full range).
+// Rhythm and pitch stay close, so every choice still sounds like the thing described.
+export const SPREAD = { rate: 0.08, pitch: 0.1, ring: 0.14, bright: 0.2, rough: 0.2, uneven: 0.2 };
+
 export const toUnit = (k, v) => {
   const r = RANGES[k];
   return clamp(r.log ? Math.log(v / r.min) / Math.log(r.max / r.min) : (v - r.min) / (r.max - r.min), 0, 1);
@@ -36,10 +40,10 @@ function gauss(rand) {
   return Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand());
 }
 
-export function createMatch(start, { seed = 1, spread = 0.2 } = {}) {
+export function createMatch(start, { seed = 1 } = {}) {
   const base = sanitize(start), rand = rng(seed), w = weightsFor(base.family), c = vec(base);
   const cloud = Array.from({ length: COUNT }, (_, i) => ({
-    v: i === 0 ? c.slice() : c.map((x, k) => (w[k] ? clamp(x + gauss(rand) * spread, 0, 1) : x)),
+    v: i === 0 ? c.slice() : c.map((x, k) => (w[k] ? clamp(x + gauss(rand) * SPREAD[KNOBS[k]], 0, 1) : x)),
     p: 1 / COUNT,
   }));
   return { base, w, cloud, rand, round: 0 };
@@ -94,14 +98,14 @@ export function nextQuestion(m, count = 3) {
         noise += x.p * entropy(q);
       }
       const gain = entropy(avg) - noise; // expected information from this question
-      if (!top || gain > top.gain) top = { vs, gain, knob };
+      if (!top || gain > top.gain) top = { vs, gain, knob, mid: vs[1] };
     }
   });
   for (let i = top.vs.length - 1; i > 0; i--) { // no fixed "A is always lower"
     const j = Math.floor(m.rand() * (i + 1));
     [top.vs[i], top.vs[j]] = [top.vs[j], top.vs[i]];
   }
-  return { ...top, sounds: top.vs.map((v) => toParams(m, v)) };
+  return { ...top, guess: top.vs.indexOf(top.mid), sounds: top.vs.map((v) => toParams(m, v)) };
 }
 
 // pick: index of the closest sound, or null for "can't tell" (learn nothing, move on)
