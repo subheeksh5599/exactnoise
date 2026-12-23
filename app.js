@@ -2,6 +2,7 @@ import { render, toWav, speedRatio, RANGES, SAMPLE_RATE } from './src/engine.js'
 import { createMatch, nextQuestion, answer, best, toUnit, fromUnit, AUDIBLE } from './src/match.js';
 import { NOISES, CAUSES, byKeywords, applyAdjust, warnings } from './src/catalog.js';
 import { encode, decode } from './src/share.js';
+import { picture } from './src/picture.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -14,7 +15,7 @@ function audio() {
   if (!ctx) {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     gain = ctx.createGain(); an = ctx.createAnalyser();
-    an.fftSize = 4096; an.smoothingTimeConstant = 0.2;
+    an.fftSize = 2048;
     gain.gain.value = 0; gain.connect(an); an.connect(ctx.destination);
     volume(); draw();
   }
@@ -34,11 +35,11 @@ function play(params, id) {
   const src = ctx.createBufferSource(), g = ctx.createGain();
   g.gain.value = 0; g.gain.setTargetAtTime(1, ctx.currentTime, 0.02);
   src.buffer = b; src.loop = true; src.connect(g).connect(gain); src.start();
-  node = { src, g }; playing = { params, id }; paint();
+  node = { src, g }; playing = { params, id, at: ctx.currentTime, secs: b.duration }; scope(data); paint();
 }
 const toggle = (params, id) => (playing?.id === id ? stop() : play(params, id));
 function paint() {
-  $('stop').disabled = !playing;
+  $('stop').disabled = !playing; $('head').hidden = !playing;
   document.querySelectorAll('[data-play]').forEach((b) => {
     const on = playing?.id === b.dataset.play;
     b.setAttribute('aria-pressed', on);
@@ -46,22 +47,23 @@ function paint() {
     const t = b.querySelector('small') || b; t.textContent = on ? 'Stop' : 'Play';
   });
 }
+const COLS = 700, ROWS = 180;
+let env = [];
+function scope(data) {
+  const c = $('scope'), g = c.getContext('2d'), v = picture(data, COLS, ROWS), img = g.createImageData(COLS, ROWS);
+  v.forEach((x, i) => img.data.set([255 * Math.min(1, x * 1.7), 235 * x * x, 150 * x ** 4, 255 * Math.min(1, x * 1.6)], i * 4));
+  c.width = COLS; c.height = ROWS; g.putImageData(img, 0, 0);
+  const hop = data.length / COLS;
+  env = Array.from({ length: COLS }, (_, i) => { let m = 0; for (let k = i * hop | 0; k < (i + 1) * hop; k++) m = Math.max(m, Math.abs(data[k])); return m; });
+  const top = Math.max(...env); env = env.map((x) => x / top);
+}
 function draw() {
-  const c = $('scope'), g = c.getContext('2d'), bins = new Uint8Array(an.frequencyBinCount), wave = new Float32Array(1024);
-  let slow = 0;
   (function tick() {
     requestAnimationFrame(tick);
     if (!playing) return;
-    an.getByteFrequencyData(bins); an.getFloatTimeDomainData(wave);
-    g.drawImage(c, -3, 0); g.clearRect(c.width - 3, 0, 3, c.height);
-    for (let y = 0; y < c.height; y += 2) {
-      const hz = 50 * 240 ** (1 - y / c.height), v = bins[Math.min(bins.length - 1, Math.round((hz * an.fftSize) / ctx.sampleRate))] / 255;
-      if (v < 0.12) continue;
-      g.fillStyle = `hsl(${10 + 35 * v} 90% ${8 + v * 66}%)`; g.fillRect(c.width - 3, y, 3, 2);
-    }
-    const e = Math.sqrt(wave.reduce((s, x) => s + x * x, 0) / wave.length);
-    slow += (e - slow) * 0.04;
-    $('beat').style.opacity = Math.min(1, 0.15 + Math.max(0, e / (slow + 1e-5) - 0.9) * 0.7);
+    const at = ((ctx.currentTime - playing.at) % playing.secs) / playing.secs;
+    $('head').style.left = `${at * 100}%`;
+    $('beat').style.opacity = 0.12 + 0.88 * env[Math.min(COLS - 1, Math.floor(at * COLS))] ** 2;
   })();
 }
 
@@ -92,7 +94,7 @@ function ask(autoplay) {
     pb.dataset.play = name; pb.setAttribute('aria-label', `Play sound ${name}`);
     return el('div', { className: 'opt' }, pb, el('button', { className: 'pick', textContent: 'Closest', onclick: () => choose(i) }));
   }));
-  if (autoplay) play(st.q.sounds[0], 'A'); else paint();
+  if (autoplay) play(st.q.sounds[st.q.guess], 'ABC'[st.q.guess]); else paint();
 }
 function choose(i) { if (i !== null) st.picks++; answer(st.match, st.q, i); st.params = best(st.match); ask(true); }
 
