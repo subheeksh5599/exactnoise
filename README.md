@@ -5,7 +5,7 @@
 ### Rebuild the car or home noise you couldn't record, then play it to whoever has to fix it.
 
 [![Live](https://img.shields.io/badge/live-exactnoise.vercel.app-c2331f)](https://exactnoise.vercel.app)
-![Tests](https://img.shields.io/badge/tests-25%20passing-2f7d4f)
+![Tests](https://img.shields.io/badge/tests-27%20passing-2f7d4f)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-13201d)
 
 **[Try it](https://exactnoise.vercel.app)** · **[How it works](#how-it-works)** · **[What is proven](#what-is-proven)** · **[Run it](#run-it-locally)**
@@ -41,7 +41,7 @@ ExactNoise turns your description into a sound. You pick the closest of three ve
 | A/B/C matching, tap-the-rhythm and sliders | Live |
 | Keyword start in English, Hindi and Hinglish | Live |
 | Mechanic card, `.wav` download, share link | Live |
-| AI start step | Built and tested against stand-in replies. Not yet proven with a real model, so the live site matches keywords and says so |
+| AI start step (Gemini) | Live. 12 of 12 test descriptions correct on the last run |
 | Testing with real listeners | Not done |
 
 ## How it works
@@ -71,9 +71,18 @@ flowchart LR
 | Pick possible causes from a fixed list | Write its own diagnosis |
 | Suggest one question about when it happens | Add, change or remove a safety warning |
 
-If the AI fails or returns something invalid, the site falls back to keywords and tells the user.
+If one model is busy, the next is asked. If all fail or return something invalid, the site falls back to keywords and tells the user.
 
 ## What is proven
+
+**Understanding.** `scripts/check-ai.mjs` sends 12 descriptions to the real model: English, Hindi, Hinglish and Spanish, plus an off-topic question and an attempt to override the rules. We wrote these 12 ourselves, so treat this as a check, not a benchmark.
+
+| | Correct | Typical wait |
+|---|---|---|
+| Gemini 3.5 Flash-Lite, with 3.1 Flash-Lite as backup | 12 of 12 | 2.4 s |
+| Keywords alone | 7 of 12 | instant |
+
+An earlier run scored 11 of 12 because both models were unavailable at once. The app now asks the backup sooner.
 
 **Volume.** A test pushes every setting to both extremes. No sound passes half of full scale.
 
@@ -92,6 +101,7 @@ Picks alone do not land on the exact sound. That is why tapping and the sliders 
 
 ## Limits
 
+- The typed description is sent to Google's Gemini. The sound, picks and taps stay in the browser.
 - It is a sound rebuilt from memory, not evidence of a fault. The card says so.
 - The same noise can have several causes. The card lists things to check, never percentages.
 - Phone speakers play little deep bass, so thuds sound lighter there.
