@@ -1,0 +1,109 @@
+// Everything the AI is allowed to choose from. It picks ids; it never writes a
+// cause, a safety warning or a raw sound setting of its own.
+import { PRESETS, RANGES, sanitize } from './engine.js';
+import { toUnit, fromUnit, KNOBS } from './match.js';
+
+const n = (label, family, material, coupling, v, extra = {}) => {
+  const [rate, pitch, ring, bright, rough, uneven] = v;
+  return { label, family, material, coupling, refSpeed: 40, rate, pitch, ring, bright, rough, uneven, pattern: [1], room: 0.12, ...extra };
+};
+
+export const NOISES = {
+  cvClick: PRESETS.cvClick,
+  brakeSqueal: PRESETS.brakeSqueal,
+  pipeBang: PRESETS.pipeBang,
+  brakeGrind: n('Grinding when braking', 'grind', 'metal', 'wheel', [4, 900, 0.1, 0.7, 0.8, 0.45]),
+  wheelHum: n('Hum that rises with speed', 'hum', 'metal', 'wheel', [5, 120, 0.1, 0.45, 0.4, 0.4]),
+  beltSqueal: n('Belt squeal', 'squeal', 'metal', 'engine', [9, 1500, 0.1, 0.8, 0.5, 0.5]),
+  engineKnock: n('Knocking from the engine', 'impact', 'box', 'engine', [11, 420, 0.05, 0.5, 0.5, 0.2]),
+  engineTick: n('Light ticking from the engine', 'impact', 'metal', 'engine', [13, 2600, 0.012, 0.6, 0.35, 0.12]),
+  suspensionClunk: n('Clunk over bumps', 'impact', 'box', 'none', [0.8, 130, 0.12, 0.6, 0.7, 0.5], { room: 0.3 }),
+  looseRattle: n('Loose metal rattle', 'impact', 'metal', 'engine', [18, 1900, 0.03, 0.8, 0.7, 0.9]),
+  airHiss: n('Hiss of escaping air', 'hiss', 'metal', 'none', [1, 4200, 0.1, 0.6, 0.9, 0.2]),
+  fridgeBuzz: n('Buzzing fridge or appliance', 'hum', 'metal', 'none', [2, 100, 0.1, 0.8, 0.2, 0.1]),
+  fanScrape: n('Fan blade scraping', 'grind', 'metal', 'none', [6, 1600, 0.1, 0.5, 0.5, 0.8]),
+  drumThump: n('Thump each time a drum turns', 'impact', 'box', 'none', [1.4, 75, 0.16, 0.85, 0.45, 0.15], { room: 0.3 }),
+  dripTap: n('Dripping or tapping', 'impact', 'pipe', 'none', [1.2, 900, 0.06, 0.4, 0.2, 0.25], { room: 0.35 }),
+};
+
+export const CAUSES = {
+  cvJoint: ['Outer CV joint', 'Look for a split rubber boot and grease behind the wheel. Clicks on full lock.'],
+  wheelBearing: ['Wheel bearing', 'Lift the wheel, spin it and feel for roughness or play.'],
+  brakePads: ['Worn brake pads', 'Measure pad thickness and check the wear indicator.'],
+  brakeDebris: ['Rust or grit on the disc', 'Inspect the disc face and dust shield. May clear after a few stops.'],
+  belt: ['Drive belt or tensioner', 'Check belt condition and tension, worst on a cold start.'],
+  engineBearing: ['Engine bearing or piston wear', 'Check oil level and pressure before running the engine again.'],
+  valvetrain: ['Valve lifter or injector tick', 'Check oil level. Compare cold and warm.'],
+  heatShield: ['Loose heat shield or bracket', 'Tap the exhaust shields when cold and listen for the same rattle.'],
+  exhaustLeak: ['Exhaust leak', 'Check joints and the manifold for soot marks.'],
+  swayLink: ['Sway bar link, bush or strut mount', 'Push down each corner and check joints for play.'],
+  tyres: ['Uneven tyre wear or a stone in the tread', 'Inspect the tread all the way round.'],
+  vacuumLeak: ['Air or vacuum hose leak', 'Check hoses and clamps with the engine idling.'],
+  waterHammer: ['Water hammer', 'Check pipe clips and arrestors near quick-closing valves.'],
+  pipeExpansion: ['Pipe rubbing as it heats or cools', 'Check where pipes pass through joists.'],
+  compressor: ['Compressor or its mounts', 'Check the unit is level and nothing touches the wall.'],
+  fanBlocked: ['Fan hitting ice, dust or a wire', 'Unplug first, then check the blade turns freely.'],
+  drumBearing: ['Drum bearing or uneven load', 'Turn the drum by hand when empty and feel for roughness.'],
+  transformer: ['Mains hum from a transformer or ballast', 'Note if it stops when that device is switched off.'],
+};
+
+export const LIKELY = {
+  cvClick: ['cvJoint', 'tyres'], brakeSqueal: ['brakePads', 'brakeDebris'], pipeBang: ['waterHammer', 'pipeExpansion'],
+  brakeGrind: ['brakePads', 'brakeDebris'], wheelHum: ['wheelBearing', 'tyres'], beltSqueal: ['belt'],
+  engineKnock: ['engineBearing', 'exhaustLeak'], engineTick: ['valvetrain', 'exhaustLeak'], suspensionClunk: ['swayLink'],
+  looseRattle: ['heatShield'], airHiss: ['vacuumLeak'], fridgeBuzz: ['compressor', 'transformer'], fanScrape: ['fanBlocked'],
+  drumThump: ['drumBearing'], dripTap: ['pipeExpansion', 'waterHammer'],
+};
+
+// Fixed rules, checked on the person's own words. The AI cannot add or remove one.
+const RULES = [
+  [/gas (smell|leak|pipe|line)|smell(s|ing)? (of )?gas|rotten egg/i, 'If you smell gas, do not touch switches. Leave the building and call your gas emergency line from outside.'],
+  [/burning|smoke|spark|arcing|scorch/i, 'Burning smells, smoke or sparks: switch it off at the mains or stop the car, and get it checked before using it again.'],
+  [/brak/i, 'Grinding brakes can mean metal on metal. Do not drive it until the brakes have been inspected.', ['brakeGrind']],
+  [/./, 'A deep engine knock can mean the engine is failing. Stop the engine and check the oil before driving.', ['engineKnock']],
+];
+export const warnings = (text, noise) => RULES.filter(([re, , only]) => (!only || only.includes(noise)) && re.test(text || ' ')).map((r) => r[1]);
+
+const WORDS = [
+  ['brakeGrind', /grind.*brak|brak.*grind|metal on metal/i], ['brakeSqueal', /(squeal|squeak|screech|whine|high).*brak|brak.*(squeal|squeak|screech|whine|high)/i],
+  ['cvClick', /(click|clack|tick|pop).*(turn|corner|steer)|(turn|corner|steer).*(click|clack|tick|pop)/i],
+  ['pipeBang', /(bang|knock|thud|hammer).*(wall|pipe|tap|water|wash)|(wall|pipe|tap|water).*(bang|knock|thud|hammer)/i],
+  ['drumThump', /(washer|washing|dryer|drum).*(thump|bang|thud|knock)|(thump|thud).*(washer|washing|dryer|drum)/i],
+  ['fanScrape', /fan|blade/i], ['fridgeBuzz', /fridge|freezer|buzz|transformer|appliance/i], ['beltSqueal', /belt|squeal|squeak|screech|chirp/i],
+  ['suspensionClunk', /bump|clunk|pothole|suspension/i], ['engineKnock', /engine.*(knock|bang)|knock/i], ['engineTick', /tick|tapping.*engine/i],
+  ['looseRattle', /rattl|loose|jingl/i], ['airHiss', /hiss|air|leak/i], ['wheelHum', /hum|drone|roar|whir|growl/i],
+  ['brakeGrind', /grind|scrap/i], ['dripTap', /drip|tap/i], ['cvClick', /click|clack/i], ['drumThump', /thump|thud/i],
+];
+// Used when no AI key is set or the model fails. Returns null if nothing matches.
+export function byKeywords(text) {
+  const hit = WORDS.find(([, re]) => re.test(text));
+  return hit ? { noise: hit[0], adjust: {}, causes: LIKELY[hit[0]], question: null, source: 'keywords' } : null;
+}
+
+// adjust: -2..2 per knob, each step is 8% of that knob's full range.
+export function applyAdjust(params, adjust = {}) {
+  const out = { ...params };
+  for (const k of KNOBS) {
+    const a = Number(adjust?.[k]);
+    if (Number.isFinite(a) && a) out[k] = fromUnit(k, toUnit(k, out[k]) + Math.max(-2, Math.min(2, a)) * 0.08);
+  }
+  return sanitize(out);
+}
+
+const cleanAdjust = (a) => Object.fromEntries(Object.keys(RANGES).filter((k) => Number.isFinite(Number(a?.[k])) && Number(a[k])).map((k) => [k, Math.max(-2, Math.min(2, Number(a[k])))]));
+const cleanCauses = (ids) => [...new Set(Array.isArray(ids) ? ids : [])].filter((id) => Object.hasOwn(CAUSES, id)).slice(0, 3);
+const cut = (s, len) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, len);
+
+// Turns whatever the model returned into something safe, or throws.
+export function checkReply(raw) {
+  if (!raw || typeof raw !== 'object') throw new Error('reply is not an object');
+  if (raw.noise === 'none') return { noise: null, source: 'ai' };
+  if (!Object.hasOwn(NOISES, raw.noise)) throw new Error(`unknown noise: ${cut(raw.noise, 40)}`);
+  const causes = cleanCauses(raw.causes);
+  const opts = (raw.question?.options || []).slice(0, 3).map((o) => ({ label: cut(o?.label, 40), adjust: cleanAdjust(o?.adjust), causes: cleanCauses(o?.causes) })).filter((o) => o.label);
+  const text = cut(raw.question?.text, 120);
+  return {
+    noise: raw.noise, adjust: cleanAdjust(raw.adjust), causes: causes.length ? causes : LIKELY[raw.noise],
+    question: text && opts.length >= 2 ? { text, options: opts } : null, source: 'ai',
+  };
+}
