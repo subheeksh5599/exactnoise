@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1d4548">
 <title>ExactNoise: rebuild the noise you couldn't record</title>
 <meta name="description" content="Rebuild a car or home noise from memory, then play it to your mechanic or landlord.">
 <meta property="og:title" content="ExactNoise">
@@ -10,63 +11,85 @@
 <meta property="og:image" content="https://exactnoise.vercel.app/docs/compare.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:,">
-<link rel="preload" href="/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <header>
   <a class="brand" href="/">ExactNoise</a>
-  <label class="vol"><span>Volume</span><input id="vol" type="range" min="0" max="100" value="30" aria-label="Volume"></label>
-  <button id="stop" class="quiet" disabled>Stop sound</button>
+  <nav><a href="#how">How it works</a><a href="#limits">Limits</a></nav>
 </header>
 <main>
-  <section id="ask">
-    <h1>What noise did you hear?</h1>
-    <p class="lead">Describe it. You'll rebuild it by ear, then play it to whoever has to fix it.</p>
-    <form id="form">
-      <label for="text">In your own words</label>
-      <textarea id="text" rows="2" maxlength="300" placeholder="Clicking from the front when I turn left"></textarea>
-      <p id="err" class="err" role="alert"></p>
-      <button id="go" class="main">Make the noise</button>
-    </form>
-    <div class="tries">
-      <h2>Or start from one of these</h2>
-      <div id="presets"></div>
-    </div>
-  </section>
+  <h1>Rebuild the noise your car won't make for the mechanic.</h1>
 
-  <section id="work" hidden>
-    <div id="scopeWrap">
-      <canvas id="scope" width="700" height="180" role="img" aria-label="Picture of the sound playing. Time runs left to right, low notes at the bottom, high notes at the top."></canvas>
+  <div id="device">
+    <div id="screen">
+      <canvas id="scope" width="700" height="180" role="img" aria-label="Picture of the sound. Time runs left to right, low notes at the bottom, high notes at the top."></canvas>
       <div id="head" hidden></div>
-      <div id="beat" aria-hidden="true"></div>
+      <p id="readout"></p>
     </div>
-    <p id="hush">Can't hear it? Turn up the volume, and on iPhone switch off silent mode.</p>
-    <label id="speedRow"><span id="speedName">Car speed</span><input id="speed" type="range" min="5" max="130"><output id="speedOut"></output></label>
-
-    <div id="compare">
-      <h2 id="qTitle">Which is closest to what you heard?</h2>
-      <p id="note" class="note"></p>
-      <div id="opts"></div>
-      <div class="row"><button id="same" class="quiet">Can't tell</button><button id="done" class="quiet">Close enough, fine-tune it</button><span id="count"></span></div>
-    </div>
-
-    <div id="tapBox" hidden>
-      <button id="tap" type="button">Tap here in time with the noise</button>
-      <p id="tapSay" role="status">Remember how fast it went? Tap at least 4 times.</p>
+    <div id="panel">
+      <div class="ctl" id="speedRow"><span class="cap" id="speedName">Car speed</span>
+        <div class="dial big"><i></i><input id="speed" type="range" min="5" max="130" value="20" aria-labelledby="speedName"></div>
+        <output id="speedOut"></output></div>
+      <div class="ctl"><span class="cap" id="volName">Volume</span>
+        <div class="dial"><i></i><input id="vol" type="range" min="0" max="100" value="30" aria-labelledby="volName"></div>
+        <output id="volOut"></output></div>
+      <button id="power" type="button"><span id="lamp"></span><b>Play</b></button>
     </div>
 
-    <div id="tune" hidden>
-      <h2>Fine-tune it</h2>
-      <div id="sliders"></div>
-      <div id="ctx"></div>
-      <div class="row"><button id="save" class="main">That's the noise</button><button id="replay" class="quiet">Play</button></div>
+    <div id="deck">
+      <section id="ask">
+        <form id="form">
+          <label for="text">What did you hear?</label>
+          <div class="slot"><textarea id="text" rows="1" maxlength="300" placeholder="Clicking from the front when I turn left"></textarea><button id="go" class="main">Make the noise</button></div>
+          <p id="err" class="err" role="alert"></p>
+        </form>
+        <div class="keys"><span class="cap">Or try one</span><div id="presets"></div></div>
+      </section>
+
+      <section id="compare" hidden>
+        <div class="bar"><h2>Which is closest to what you heard?</h2><span id="count"></span></div>
+        <p id="note" class="soft"></p>
+        <div id="opts"></div>
+        <div class="row"><button id="same" class="flat">Can't tell</button><button id="done" class="flat">Close enough, fine-tune it</button></div>
+        <div id="tapBox" hidden>
+          <button id="tap" type="button">Tap the rhythm</button>
+          <p id="tapSay" role="status"></p>
+        </div>
+      </section>
+
+      <section id="tune" hidden>
+        <div class="bar"><h2>Turn the dials until it's right</h2><button id="save" class="main">That's the noise</button></div>
+        <div id="dials"></div>
+        <div id="ctx"></div>
+      </section>
+    </div>
+  </div>
+  <p id="hush">Can't hear it? Turn up your volume. On iPhone, switch off silent mode.</p>
+
+  <article id="card" hidden></article>
+
+  <section id="how">
+    <h2>What you're looking at</h2>
+    <p class="lead">Every picture is drawn from the sound itself. Press one to hear it.</p>
+    <div id="gallery"></div>
+  </section>
+
+  <section id="who">
+    <h2>The AI listens to your words. The code makes the sound.</h2>
+    <div class="two">
+      <div><h3>AI</h3><p>Reads your description, picks a starting noise from a fixed list, and suggests one question about when it happens.</p></div>
+      <div><h3>Code</h3><p>Generates every sound, narrows it down from your picks and taps, and decides every safety warning. The AI can't change those.</p></div>
     </div>
   </section>
 
-  <section id="card" hidden></section>
+  <section id="limits">
+    <h2>What it can't do</h2>
+    <p>This is a sound rebuilt from memory, not a recording and not a diagnosis. Two faults can make the same noise, so the ticket lists things to check, never percentages. It hasn't been tested with real listeners or mechanics yet.</p>
+  </section>
 </main>
-<footer><p>Sounds are generated in your browser. Nothing is recorded. If the AI step is on, only your typed description is sent to it.</p></footer>
+<footer><p>Sounds are made in your browser. Nothing is recorded. Your typed description is sent to our server to choose a starting noise.</p></footer>
 <script type="module" src="/app.js"></script>
 </body>
 </html>
