@@ -88,6 +88,8 @@ Earlier runs missed one when the models were overloaded. The app now tries up to
 
 **Safety.** Grinding brakes and engine knock warn from the matched noise, whatever language was used. Gas and burning warn from the words or the AI's flag, stop the flow until confirmed, and show even when no noise was matched.
 
+**Site and accessibility.** On every push, `e2e/run.mjs` walks the whole site in Chrome and Safari's engine and scans five screens with axe. It uses a stand-in for the model, so it tests the site and not the AI. An automatic scan catches only some accessibility problems; no screen reader user has tried it.
+
 **Volume.** A test pushes every setting to both extremes. No sound passes half of full scale.
 
 **Matching.** A simulated listener looks for a hidden sound. This tests the search, not human hearing. Run it with `npm run simulate`.
@@ -110,7 +112,7 @@ Picks alone do not land on the exact sound. That is why tapping and the sliders 
 - The same noise can have several causes. The card lists things to check, never percentages.
 - Phone speakers play little deep bass, so thuds sound lighter there.
 - Not tested with real listeners or mechanics.
-- Checked in Chrome and in Safari's engine at iPhone size, not on a physical phone.
+- Tried on one physical phone, by the author. Every push is tested in Chrome and in Safari's engine at desktop and iPhone size.
 
 ## Run it locally
 
@@ -119,6 +121,9 @@ Needs Node 22 or newer. Nothing to install.
 ```bash
 npm run dev     # http://127.0.0.1:4173
 npm test
+
+# browser tests
+cd e2e && npm ci && npx playwright install chromium webkit && npm test
 ```
 
 The AI step is optional. Copy `.env.example` to `.env` and fill in an OpenAI-compatible endpoint: `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`. Check it with `node --env-file=.env scripts/check-ai.mjs`.
