@@ -52,6 +52,10 @@ for (const [name, engine, opts] of [['iPhone size, Safari engine', webkit, devic
     const say = async (text) => { await p.goto(base); await p.fill('#text', text); await p.click('#go'); };
 
     await p.goto(base); await scan('start');
+    const screen = () => p.evaluate(() => document.querySelector('#scope').toDataURL());
+    const own = await screen();
+    await p.locator('.shot').nth(2).click(); assert.notEqual(await screen(), own);
+    await p.locator('.shot').nth(2).click(); assert.equal(await screen(), own, 'a gallery sound stayed on the main screen');
     await p.click('#presets button'); await p.waitForSelector('#opts .opt');
     const level = await loudest();
     assert.ok(level > 0.02, 'no sound came out'); assert.ok(level <= 0.5, `too loud: ${level}`);

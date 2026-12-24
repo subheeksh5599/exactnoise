@@ -30,7 +30,11 @@ function silence() {
   if (!node) return;
   node.g.gain.setTargetAtTime(0, ctx.currentTime, 0.02); node.src.stop(ctx.currentTime + 0.15); node = null;
 }
-function stop() { silence(); playing = null; paint(); }
+function stop() {
+  const sample = playing?.id.startsWith('g-'); // a gallery sound borrowed the screen
+  silence(); playing = null;
+  if (sample) load(ready.params, ready.id); else paint();
+}
 const samples = (params, seconds = SECONDS) => render(params, { seconds, speed: st.speed });
 function load(params, id) { ready = { params, id }; scope(samples(params)); paint(); }
 function play(params, id) {
