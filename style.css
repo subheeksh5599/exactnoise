@@ -2,6 +2,7 @@
 :root { color-scheme: light; --room: #1d4548; --room2: #2b5a5d; --mist: #dbe8e6; --face: #d3dad4; --face2: #bcc6bf; --ink: #14201e; --soft: #465651; --edge: #98a59e; --key: #edf1ed; --red: #bf2a17; --glass: #06120e; --glow: #8dffb8; --r: 8px; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+.unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--room); color: var(--mist); font: 17px/1.5 Archivo, system-ui, sans-serif; }
 header, main, footer { max-width: 1120px; margin: 0 auto; padding: 0 24px; }

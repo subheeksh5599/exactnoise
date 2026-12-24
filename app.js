@@ -90,7 +90,7 @@ function dial(input) {
 
 // ---------- steps ----------
 function step(id) {
-  document.querySelector('h1').hidden = id !== 'ask';
+  document.querySelector('h1').classList.toggle('unseen', id !== 'ask'); // still there for screen readers
   for (const s of ['ask', 'compare', 'tune']) $(s).hidden = s !== id; $('deck').hidden = !id; $('card').hidden = !!id; }
 function speedUI() {
   const c = st.params.coupling, off = c === 'none';
@@ -140,8 +140,8 @@ function ask() {
   $('opts').replaceChildren(...st.q.sounds.map((p, i) => {
     const name = 'ABC'[i], c = el('canvas');
     sketch(c, samples(p, 2), 220, 60);
-    const b = el('button', { className: 'play', type: 'button', onclick: () => toggle(p, name) }, c, el('b', { textContent: name }), el('small', { textContent: 'Play' }));
-    b.dataset.play = name; b.setAttribute('aria-label', `Play sound ${name}`);
+    const b = el('button', { className: 'play', type: 'button', onclick: () => toggle(p, name) }, c, el('b', { textContent: name }), ' ', el('small', { textContent: 'Play' }));
+    b.dataset.play = name;
     return el('div', { className: 'opt' }, b, el('button', { className: 'pick', type: 'button', textContent: 'Closest', ariaLabel: `Sound ${name} is closest`, onclick: () => choose(i) }));
   }));
   play(st.q.sounds[st.q.guess], 'ABC'[st.q.guess]);
