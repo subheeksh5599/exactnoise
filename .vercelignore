@@ -3,3 +3,4 @@ out
 test
 scripts
 .env*
+e2e
