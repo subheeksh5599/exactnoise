@@ -2,134 +2,246 @@
 
 # ExactNoise
 
-### Rebuild the car or home noise you couldn't record, then play it to whoever has to fix it.
+**Rebuild the car or home noise you couldn't record, then play it to whoever has to fix it.**
 
+[![Tests](https://github.com/subheeksh5599/exactnoise/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/subheeksh5599/exactnoise/actions/workflows/test.yml)
 [![Live](https://img.shields.io/badge/live-exactnoise.vercel.app-c2331f)](https://exactnoise.vercel.app)
-![Tests](https://img.shields.io/badge/tests-31%20passing-2f7d4f)
-![Dependencies](https://img.shields.io/badge/dependencies-0-13201d)
+![Runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-0-13201d)
+[![License: MIT](https://img.shields.io/badge/license-MIT-13201d)](LICENSE)
 
-**[Try it](https://exactnoise.vercel.app)** · **[Watch the demo](https://youtu.be/vTw_T_D4HYw)** · **[How it works](#how-it-works)** · **[What is proven](#what-is-proven)** · **[Run it](#run-it-locally)**
+**[Open the app](https://exactnoise.vercel.app)** · **[Watch the demo](https://youtu.be/vTw_T_D4HYw)** · **[Evidence](docs/EVIDENCE.md)** · **[Run it locally](#getting-started)**
 
 [![Watch the demo, 1 min 48 s](docs/video.png)](https://youtu.be/vTw_T_D4HYw)
 
-Demo video, 1 min 48 s. The narration is an AI voice. The app's sounds were regenerated with its own engine, because the screen recording had no audio.
+<sub>Demo, 1 min 48 s. The narration is an AI voice. The app's sounds were regenerated with its own engine, because the screen recording had no audio.</sub>
 
 </div>
 
-Your car clicks on the way to work and goes silent at the garage. You make mouth noises, and the mechanic writes "could not reproduce".
+## Overview
 
-ExactNoise turns your description into a sound. You pick the closest of three versions a few times, adjust it with dials, and get a card with the playable noise, a `.wav` file and a link.
+Your car clicks on the way to work and goes silent at the garage. You try to copy the noise with your mouth, and the mechanic can't find anything wrong.
 
-## Try it in 20 seconds
+ExactNoise turns your description into the sound itself. You describe the noise, pick the closest of three versions, tap the rhythm you remember and turn dials until it's right. You leave with a ticket holding the playable sound, a `.wav` file, a link and possible causes to check.
 
-1. Open [the site](https://exactnoise.vercel.app) with your sound on.
-2. Press **Play**.
-3. Turn the **Car speed** dial. The clicks speed up with the wheels, and the picture shows it even on mute.
+> **Status:** live. It has not been tested with real listeners or mechanics yet. See [Known limitations](#known-limitations).
+
+**Try it in 20 seconds:** open [the app](https://exactnoise.vercel.app) with your sound on, press **Play**, then turn the **Car speed** dial. The clicks speed up with the wheels, and the picture shows it even on mute.
 
 ## Contents
 
-- [Status](#status)
+- [Features](#features)
 - [How it works](#how-it-works)
-- [What the AI may and may not do](#what-the-ai-may-and-may-not-do)
-- [What is proven](#what-is-proven)
-- [Limits](#limits)
-- [Run it locally](#run-it-locally)
+- [Architecture](#architecture)
+- [API](#api)
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [Deployment](#deployment)
+- [Testing](#testing)
+- [Security and privacy](#security-and-privacy)
+- [Known limitations](#known-limitations)
+- [Project structure](#project-structure)
+- [License](#license)
 
-## Status
+## Features
 
-| Part | State |
-|---|---|
-| Sound engine: 15 noises from 5 sound types | Live |
-| A/B/C matching, tap-the-rhythm and sliders | Live |
-| Keyword start in English, Hindi and Hinglish | Live |
-| Mechanic card, `.wav` download, share link | Live |
-| AI start step (Gemini) | Live. 14 of 14 test descriptions correct on the last run |
-| Safety warnings before listening, in any language | Live |
-| Testing with real listeners | Not done |
+- **Describe it your way.** Gemini reads plain descriptions, including Hindi, Hinglish and sounds like "eeeee".
+- **15 car and home noises.** Clicks, squeals, grinds, hums and hisses, all generated in the browser. No recordings are used.
+- **Pick the closest.** Each question plays three versions that differ in one quality, so the choice is easy to hear.
+- **Tap the rhythm.** For clicks and bangs, tap along to the noise you remember and the app uses your timing.
+- **Linked to speed.** Wheel noises follow road speed and engine noises follow engine speed. A banging pipe ignores both.
+- **A ticket to hand over.** Play it, download the `.wav`, or send a link that rebuilds the same sound.
+- **Safety first.** Gas, smoke and sparks stop the app with a warning before any sound plays.
 
 ## How it works
 
+1. **Start.** Gemini picks a starting noise and possible causes from fixed lists, and may ask one question about when the noise happens. If no model answers, the app matches keywords and says so.
+2. **Compare.** The app keeps 500 candidate sounds and asks about the quality that would teach it the most. It repeats this up to seven times.
+3. **Refine.** Tapped rhythms and dial settings are kept as given.
+4. **Hand over.** The ticket shows the sound, what to listen for, what to check, and who did what: Gemini, the person or the code.
+
+### What the AI can and cannot do
+
+| Gemini can | Gemini cannot |
+|---|---|
+| Pick a noise and causes from fixed lists | Add a noise or cause, or write a diagnosis |
+| Nudge the starting sound within limits | Set a value outside the safe range |
+| Ask one question about when it happens | Remove or soften a safety warning |
+| Flag a gas or burning hazard | Generate any of the audio |
+
+Every reply is checked by `checkReply` in `src/catalog.js` before the app uses it. Gemini is told never to ask someone to touch, open or test anything, and a word filter drops such questions in English and Hindi.
+
+### Safety warnings
+
+| Hazard | What triggers it | What happens |
+|---|---|---|
+| Gas | The person's words, or Gemini's flag | Everything stops until the person confirms they are safe |
+| Burning, smoke or sparks | The person's words, or Gemini's flag | Everything stops until the person confirms they are safe |
+| Grinding brakes | The matched noise | Warning shown above the comparison and on the ticket |
+| Engine knock | The matched noise | Warning shown above the comparison and on the ticket |
+
+## Architecture
+
 ```mermaid
-flowchart LR
-  A[Your words] --> B[Start step: AI or keywords]
-  B --> C[Sound engine]
-  C --> D[Pick the closest of three]
-  D --> C
-  D --> E[Sliders]
-  E --> F[Card, wav file, link]
+flowchart TB
+  subgraph Browser
+    direction LR
+    UI["app.js<br/>screens and playback"]
+    Match["match.js and tap.js<br/>narrow the search"]
+    Engine["engine.js<br/>makes every sound"]
+    Picture["picture.js<br/>draws the samples"]
+    Share["share.js<br/>packs the ticket into a link"]
+    UI --> Match --> Engine --> Picture
+    UI --> Share
+  end
+  subgraph Vercel
+    API["api/start.js<br/>limits, checks, fallback"]
+  end
+  subgraph Google
+    Gemini["Gemini models<br/>tried in order"]
+  end
+  UI -- "typed description" --> API
+  API --> Gemini
+  Gemini -- "JSON from fixed lists" --> API
+  API -- "checked reply" --> UI
 ```
 
-- **Sound engine** (`src/engine.js`): every sound is calculated, with no recordings. Hits are groups of fading tones plus a burst of noise. Squeals, grinds, hums and hisses have their own models. The page, the download and the tests use the same samples.
-- **Matching** (`src/match.js`): keeps 500 candidate sounds, asks about the one quality that would teach it most, and reweights after each pick.
-- **Picture** (`src/picture.js`): drawn from the exact samples being played. Each click is a stripe.
-- **Tap** (`src/tap.js`): for clicks and bangs, tap along to the noise you remember. The app uses your timing and stops asking about rhythm.
-- **Card** (`src/share.js`): the settings are packed into the part of the link after `#`, which browsers do not send to the server.
+Only the typed description is sent to the server. Picks, taps and sounds stay on the device. A ticket's settings sit after the `#` in its link, which browsers do not send to the server.
 
-## What the AI may and may not do
-
-| The AI does | The AI cannot |
+| Module | Job |
 |---|---|
-| Read a description in any language | Invent a noise outside the fixed list |
-| Pick a starting noise and nudge its settings | Set a value outside safe limits |
-| Pick possible causes from a fixed list | Write its own diagnosis |
-| Ask one question about when it happens; the answer moves the search | Ask someone to touch, open or test anything (blocked by the prompt and a word filter) |
-| Flag a gas or burning smell in any language | Remove or soften a safety warning |
+| `src/engine.js` | Generates the five sound types, caps the volume and writes the `.wav` |
+| `src/match.js` | Chooses each question and updates the candidates after each answer |
+| `src/tap.js` | Turns taps into a rhythm, ignoring one missed or doubled tap |
+| `src/picture.js` | Draws the exact samples being played |
+| `src/catalog.js` | Holds the noises, causes, hazards, keywords and reply checks |
+| `src/share.js` | Packs a ticket into a link, and cleans or refuses damaged ones |
+| `api/start.js` | Calls the models and falls back to keywords |
 
-If one model is busy, the next is asked. If all fail or return something invalid, the site falls back to keywords and tells the user.
+The same settings and seed always give the same samples.
 
-## What is proven
+## API
 
-**Understanding.** `scripts/check-ai.mjs` sends 14 descriptions to the real model: English, Hindi, Hinglish, Spanish, German and French, plus an off-topic question and an attempt to override the rules. We wrote these ourselves and adjusted the prompt while using them, so treat this as a check, not a benchmark.
+`POST /api/start` with a JSON body:
 
-| | Correct | Typical wait |
-|---|---|---|
-| Gemini, light models | 14 of 14 | 2.7 s |
-| Keywords alone | 9 of 14 | instant |
+```json
+{ "text": "Clicking from the front when I turn left" }
+```
 
-Earlier runs missed one when the models were overloaded. The app now tries up to four in turn.
+| Field | Meaning |
+|---|---|
+| `noise` | Starting noise, or `null` if the text does not describe one |
+| `adjust` | Small changes to the starting sound, from -2 to 2 per quality |
+| `causes` | Up to three cause ids from the fixed list |
+| `hazards` | `gas`, `burning` or empty |
+| `question` | One question with two or three answers, or `null` |
+| `source` | `ai` or `keywords` |
+| `note` | `ai-failed` or `no-ai` when no model answered |
 
-**Safety.** Grinding brakes and engine knock warn from the matched noise, whatever language was used. Gas and burning warn from the words or the AI's flag, stop the flow until confirmed, and show even when no noise was matched.
+Fields that don't apply can be missing, for example when the text matches no noise.
 
-**Site and accessibility.** On every push, `e2e/run.mjs` walks the whole site in Chrome and Safari's engine and scans five screens with axe. It uses a stand-in for the model, so it tests the site and not the AI. An automatic scan catches only some accessibility problems; no screen reader user has tried it.
+| Status | When |
+|---|---|
+| `200` | Answered, by a model or by keywords |
+| `400` | Text is empty or over 300 characters |
+| `405` | Not a `POST` request |
+| `429` | More than 12 requests a minute from one address |
 
-**Volume.** A test pushes every setting to both extremes. No sound passes half of full scale.
+## Getting started
 
-**Matching.** A simulated listener looks for a hidden sound. This tests the search, not human hearing. Run it with `npm run simulate`.
-
-| After 8 questions | Error left (median) | Closer than the start |
-|---|---|---|
-| No wrong picks | 55% | 99% |
-| 15% wrong picks | 68% | 86% |
-| 30% wrong picks | 83% | 68% |
-| Random clicking | 134% (worse than the start) | 20% |
-
-Picks alone do not land on the exact sound. That is why tapping and the sliders exist. The site asks 7 questions.
-
-**Realism.** The brake squeal and pipe bang were compared with public recordings on tone and brightness (`scripts/compare.mjs`). No real recording of a worn CV joint was available, so that click follows published timing only.
-
-## Limits
-
-- The typed description is sent to Google's Gemini. The sound, picks and taps stay in the browser.
-- It is a sound rebuilt from memory, not evidence of a fault. The card says so.
-- The same noise can have several causes. The card lists things to check, never percentages.
-- Phone speakers play little deep bass, so thuds sound lighter there.
-- Not tested with real listeners or mechanics.
-- Tried on one physical phone, by the author. Every push is tested in Chrome and in Safari's engine at desktop and iPhone size.
-
-## Run it locally
-
-Needs Node 22 or newer. Nothing to install.
+You need Node 22.9 or newer. The app has nothing to install.
 
 ```bash
-npm run dev     # http://127.0.0.1:4173
-npm test
-
-# browser tests
-cd e2e && npm ci && npx playwright install chromium webkit && npm test
+git clone https://github.com/subheeksh5599/exactnoise.git
+cd exactnoise
+npm run dev
 ```
 
-The AI step is optional. Copy `.env.example` to `.env` and fill in an OpenAI-compatible endpoint: `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`. Check it with `node --env-file=.env scripts/check-ai.mjs`.
+Open http://127.0.0.1:4173. Without a model key, the app starts from keywords and skips the AI's question. Everything after that works the same.
 
-The typeface is [Archivo](https://github.com/Omnibus-Type/Archivo), under the licence in `fonts/LICENSE`.
+## Configuration
 
-MIT licensed. See [LICENSE](LICENSE).
+To turn on the AI step, copy `.env.example` to `.env` and fill in all three values. It uses the OpenAI-compatible chat format with JSON replies. Only Gemini has been tested end to end.
+
+| Variable | Purpose | Example |
+|---|---|---|
+| `LLM_BASE_URL` | Endpoint address | `https://generativelanguage.googleapis.com/v1beta/openai` |
+| `LLM_API_KEY` | Key for that endpoint, used only on the server | |
+| `LLM_MODEL` | One or more models, separated by commas | `gemini-3.5-flash-lite,gemini-3.1-flash-lite` |
+
+Models are tried in order. The next one is asked when the last one fails or stays silent for 2 seconds, and the first valid reply wins.
+
+## Deployment
+
+The app is static files plus one serverless function, with no build step. On Vercel:
+
+```bash
+vercel env add LLM_BASE_URL production
+vercel env add LLM_API_KEY production
+vercel env add LLM_MODEL production
+vercel deploy --prod
+```
+
+`vercel.json` sets the security headers.
+
+## Testing
+
+```bash
+npm test                 # code tests
+npm run simulate         # how well the matching finds a hidden sound
+
+cd e2e                   # browser tests
+npm ci
+npx playwright install chromium webkit
+npm test
+```
+
+| Suite | Tests | Covers |
+|---|---|---|
+| `test/catalog.test.js` | 11 | AI reply checks, safety warnings, keywords, links, API limits |
+| `test/engine.test.js` | 7 | Volume cap, speed, seamless loops, `.wav` output |
+| `test/match.test.js` | 6 | Finding a hidden sound, question design |
+| `test/tap.test.js` | 5 | Rhythm from taps |
+| `test/picture.test.js` | 2 | Pitch height and click stripes |
+| `e2e/run.mjs` | 3 full walks | Chrome and Safari's engine on desktop, Safari's engine at iPhone size, with an accessibility scan of five screens |
+
+Every suite in the table runs on each push. The browser tests use a stand-in for the model. To check a real model, run `node --env-file=.env scripts/check-ai.mjs`.
+
+Results, methods and their limits are in [docs/EVIDENCE.md](docs/EVIDENCE.md).
+
+## Security and privacy
+
+- **Your description** goes to this app's server and then to Google's Gemini. Leave out personal details.
+- **The microphone** is never used, and the site's headers block it.
+- **The model key** stays on the server. It is not in the code or the page.
+- **Model replies** are treated as untrusted and checked against fixed lists.
+- **Volume** is capped at half of full scale for every sound.
+- **Shared links** contain the description and the sound settings. Anyone with the link can read them.
+
+To report a security problem, [open an issue](https://github.com/subheeksh5599/exactnoise/issues) asking for a private contact. Please don't post the details publicly.
+
+## Known limitations
+
+- **Not a recording or a diagnosis.** The sound is rebuilt from memory, and different faults can sound alike.
+- **No listener or mechanic testing.** The matching has only been measured with a simulated listener. The causes and warnings have not been reviewed by a professional.
+- **Picking gets close, not exact.** Tapping and the dials are there for the rest.
+- **Hazard words depend on the language.** If every model is down, gas and burning warnings rely on a word list covering mainly English and Hindi, with some Spanish and French.
+- **Request limits are basic.** They are kept in memory, so they reset when the server restarts.
+- **Small speakers** play little deep bass, so thuds sound lighter on phones.
+- **One physical phone tried**, by the author. No screen reader user has tested the app.
+
+## Project structure
+
+```text
+app.js, index.html, style.css   the page
+src/                            sound, matching, pictures, links and fixed lists
+api/start.js                    the one server function
+test/                           code tests
+e2e/                            browser and accessibility tests
+scripts/                        local server, simulation, model and recording checks
+docs/                           evidence and images
+fonts/                          Archivo and its licence
+```
+
+## License
+
+[MIT](LICENSE). The typeface is [Archivo](https://github.com/Omnibus-Type/Archivo), under the licence in `fonts/LICENSE`.
