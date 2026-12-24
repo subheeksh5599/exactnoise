@@ -8,15 +8,17 @@
 ![Tests](https://img.shields.io/badge/tests-31%20passing-2f7d4f)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-13201d)
 
-**[Try it](https://exactnoise.vercel.app)** · **[How it works](#how-it-works)** · **[What is proven](#what-is-proven)** · **[Run it](#run-it-locally)**
+**[Try it](https://exactnoise.vercel.app)** · **[Watch the demo](https://youtu.be/vTw_T_D4HYw)** · **[How it works](#how-it-works)** · **[What is proven](#what-is-proven)** · **[Run it](#run-it-locally)**
 
-![Three versions of a clicking noise to compare, with a live picture of the sound](docs/compare.png)
+[![Watch the demo, 1 min 48 s](docs/video.png)](https://youtu.be/vTw_T_D4HYw)
+
+Demo video, 1 min 48 s. The narration is an AI voice. The app's sounds were regenerated with its own engine, because the screen recording had no audio.
 
 </div>
 
 Your car clicks on the way to work and goes silent at the garage. You make mouth noises, and the mechanic writes "could not reproduce".
 
-ExactNoise turns your description into a sound. You pick the closest of three versions a few times, adjust it with sliders, and get a card with the playable noise, a `.wav` file and a link.
+ExactNoise turns your description into a sound. You pick the closest of three versions a few times, adjust it with dials, and get a card with the playable noise, a `.wav` file and a link.
 
 ## Try it in 20 seconds
 
